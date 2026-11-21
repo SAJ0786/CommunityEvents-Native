@@ -2,8 +2,9 @@ import { doc, getDocFromServer } from '@react-native-firebase/firestore';
 import { db } from '../firebase/firebase';
 import { STORE_CHECK_INTERVAL_MS } from '../utils/storeUpdatePolicy';
 
-// Only release metadata is read. No listeners, writes, store scraping or forced updates.
-export function createStoreReleaseReader(read, clock = Date.now) {
+// Optional notices cache metadata. Required checks use fresh server reads and
+// propagate errors so phone verification cannot proceed on an unknown version.
+export function createStoreReleaseReader(read, clock = Date.now, { cacheTtl = STORE_CHECK_INTERVAL_MS, throwOnError = false } = {}) {
   const cache = new Map();
   const pending = new Map();
   return async platform => {
@@ -18,9 +19,10 @@ export function createStoreReleaseReader(read, clock = Date.now) {
           Promise.resolve().then(() => read(platform)),
           new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('release-check-timeout')), 8000); }),
         ]);
-        cache.set(platform, { at: clock(), ttl: STORE_CHECK_INTERVAL_MS, value });
+        cache.set(platform, { at: clock(), ttl: cacheTtl, value });
         return value;
-      } catch {
+      } catch (error) {
+        if (throwOnError) throw error;
         // Missing permission, offline or timeout must never interrupt browsing.
         cache.set(platform, { at: clock(), ttl: 5 * 60 * 1000, value: null });
         return null;
@@ -30,7 +32,9 @@ export function createStoreReleaseReader(read, clock = Date.now) {
     return operation;
   };
 }
-export const readStoreRelease = createStoreReleaseReader(async platform => {
+async function readStoreReleaseDocument(platform) {
   const snapshot = await getDocFromServer(doc(db, 'appReleases', platform));
   return snapshot.exists() ? snapshot.data() : null;
-});
+}
+export const readStoreRelease = createStoreReleaseReader(readStoreReleaseDocument);
+export const readRequiredStoreRelease = createStoreReleaseReader(readStoreReleaseDocument, Date.now, { cacheTtl: 0, throwOnError: true });

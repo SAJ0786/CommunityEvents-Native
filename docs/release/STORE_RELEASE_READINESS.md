@@ -20,9 +20,14 @@ Use [FINAL_LAUNCH_CHECKLIST.md](FINAL_LAUNCH_CHECKLIST.md) for the final Deploye
 
 - [ ] Bundle the validated Android image and R8 mapping improvements with the next planned store release after a few more changes are ready. Release timing is on hold. See the [Android performance review](../ANDROID_PERFORMANCE_REVIEW_2026_11_05.md).
 - [ ] Before submission, check signed-in flows, uploads, push notifications, deep links and crash reporting on the release candidate.
+- [ ] Include and device-test the required store-version gate on both platforms. Check startup, returning from the SMS app, sending a code, confirming a code, offline Retry and the Update button.
+- [ ] After the relevant store release is available to every intended user, verify that platform's `appReleases/{ios|android}` version/build, application ID and valid publication/expiry dates, then set `mandatory: true` alongside `enabled: true` and `storeVerified: true`. Verify each platform separately. Setting `mandatory: false` disables the required-update policy.
+- [ ] Plan adoption for installations predating the version gate. Only clients containing this check can show the blocking update screen. A separate server access-policy migration is required if all legacy clients must be rejected regardless of their client code.
 - [ ] Review Android vitals for a significant crash or freeze spike, a threshold breach or a Play enforcement deadline. Reprioritise the release if any of these appear. After Google evaluates the next production build, recheck the original recommendations.
 
 ## Automated gates now enforced
+
+Required-version implementation prepared on 21 November 2026. Production entry checks now exist in the native source before phone-code sending/confirmation and on startup/foreground. Required checks fetch current server metadata without the optional Home banner's six-hour cache or Later snooze. Failed network checks cover the app with Retry. An already-mounted login/OTP form survives foreground checks. The code supports a per-platform required policy but activation and distribution are release tasks above. Direct Firebase sign-in requests do not carry a trusted application version to our profile-completion callable, so this UI gate is not server-side version attestation. Keep the name/email/city completion requirement as an independent entry check.
 
 - Store name is Community Connect Australia; in-app module titles remain Community Events Australia and Community Businesses Australia.
 - Android compile and target SDK are pinned to API 36 for the Google Play requirement effective 31 August 2026.

@@ -35,6 +35,7 @@ import AppErrorBoundary from './src/components/AppErrorBoundary';
 import ModuleEntryScreen from './src/components/ModuleEntryScreen';
 import CompleteProfileScreen from './src/components/CompleteProfileScreen';
 import StoreUpdateNotice from './src/components/StoreUpdateNotice';
+import RequiredStoreUpdateGate, { useRequiredStoreVersion } from './src/components/RequiredStoreUpdateGate';
 import { useCityCatalogueRefresh } from './src/services/cityCatalogue';
 import { memberEntryState } from './src/utils/memberProfile';
 import AuthDiagnosticReportButton from './src/components/AuthDiagnosticReportButton';
@@ -243,6 +244,7 @@ function EmptyState({ title, text }) {
 }
 
 function MainApp() {
+  const checkRequiredVersion = useRequiredStoreVersion();
   const cityCatalogueVersion = useCityCatalogueRefresh();
   const menuLayout = useMenuNavigationInset();
   const { width: viewportWidth, fontScale } = useWindowDimensions();
@@ -753,6 +755,7 @@ function MainApp() {
     setProfileError('');
     setProfileMessage('');
     try {
+      if (!await checkRequiredVersion()) return null;
       return await sendPhoneVerification(phoneNumber);
     } catch (err) {
       recordAuthenticationFailure(err, 'send_phone_code');
@@ -761,13 +764,14 @@ function MainApp() {
     } finally {
       setAuthBusy(false);
     }
-  }, []);
+  }, [checkRequiredVersion]);
 
   const handleVerifyPhoneCode = useCallback(async (confirmation, code) => {
     setAuthBusy(true);
     setProfileError('');
     setProfileMessage('');
     try {
+      if (!await checkRequiredVersion()) return null;
       loginConsentRef.current = {
         privacyAccepted: true, privacyPolicyVersion: LEGAL_DOCUMENT_VERSION,
         termsAccepted: true, termsVersion: LEGAL_DOCUMENT_VERSION,
@@ -786,7 +790,7 @@ function MainApp() {
     } finally {
       setAuthBusy(false);
     }
-  }, [preferredModule]);
+  }, [preferredModule, checkRequiredVersion]);
 
   const handleSignOut = useCallback(async () => {
     setAuthBusy(true);
@@ -1863,7 +1867,9 @@ export default function App() {
 
   return (
     <AppErrorBoundary>
-      <SafeAreaProvider initialMetrics={initialWindowMetrics}><MainApp /></SafeAreaProvider>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+        <RequiredStoreUpdateGate><MainApp /></RequiredStoreUpdateGate>
+      </SafeAreaProvider>
     </AppErrorBoundary>
   );
 }

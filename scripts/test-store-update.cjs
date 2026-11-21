@@ -72,3 +72,44 @@ test('same marketing version announces a newer verified build without prompting 
  for(const installedBuild of ['16','17','unknown',undefined]) assert.equal(notice({ release:same, installedVersion:'2.1.1', installedBuild }),null);
  assert.equal(notice({ release:{...same,storeVerified:false}, installedVersion:'2.1.1',installedBuild:'13' }),null);
 });
+
+test('required updates ignore snoozes and compare native build numbers independently per platform', () => {
+  const options = { release: { ...release, mandatory: true, version: '2.1.1', build: '16' },
+    platform: 'ios', applicationId: release.applicationId, installedVersion: '2.1.1', installedBuild: '13',
+    now, snoozedUntil: now + policy.UPDATE_SNOOZE_MS };
+  assert.equal(policy.requiredStoreUpdate(options).url, urls.APPLE_APP_STORE_URL);
+  assert.equal(policy.requiredStoreUpdate({ ...options, installedBuild: '16' }), null);
+  assert.equal(policy.requiredStoreUpdate({ ...options, installedBuild: '17' }), null);
+  assert.equal(policy.requiredStoreUpdate({ ...options, installedVersion: '2.2.0' }), null);
+  assert.equal(policy.requiredStoreUpdate({ ...options, release: { ...options.release, mandatory: false } }), null);
+  assert.equal(policy.requiredStoreUpdate({ ...options, platform: 'web' }), null);
+  assert.equal(policy.requiredStoreUpdate({ ...options, applicationId: 'info.siza.communityconnect.personaltest' }), null);
+});
+
+test('a required policy with unavailable, invalid or expired release details cannot approve login', () => {
+  const options = { release: { ...release, mandatory: true, build: '16' }, platform: 'ios', applicationId: release.applicationId, installedVersion: '2.1.1', installedBuild: '13', now };
+  for (const changes of [{ storeVerified: false }, { enabled: false }, { version: 'bad' }, { build: null },
+    { expiresAt: '2026-10-19' }, { publishedAt: '2027-01-01' }, { applicationId: 'other' }]) {
+    assert.throws(() => policy.requiredStoreUpdate({ ...options, release: { ...options.release, ...changes } }), /could not be verified/);
+  }
+  assert.throws(() => policy.requiredStoreUpdate({ ...options, installedBuild: 'unknown' }), /could not be verified/);
+  assert.equal(policy.requiredStoreUpdate({ ...options, release: null }), null);
+});
+
+test('strict release reads coalesce in-flight calls, bypass cache and propagate network errors', async () => {
+  let calls = 0;
+  let fail = false;
+  const read = createStoreReleaseReader(async () => {
+    calls++;
+    if (fail) throw Error('offline');
+    return release;
+  }, () => now, { cacheTtl: 0, throwOnError: true });
+  await Promise.all([read('ios'), read('ios')]);
+  assert.equal(calls, 1);
+  fail = true;
+  await assert.rejects(read('ios'), /offline/);
+  assert.equal(calls, 2);
+  fail = false;
+  assert.equal(await read('ios'), release);
+  assert.equal(calls, 3);
+});
