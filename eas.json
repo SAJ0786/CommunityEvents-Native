@@ -86,7 +86,9 @@
     },
     "production": {
       "environment": "production",
-      "buildArtifactPaths": ["android/app/build/outputs/mapping/release/**/*"],
+      "buildArtifactPaths": [
+        "android/app/build/outputs/mapping/release/**/*"
+      ],
       "autoIncrement": true,
       "ios": {
         "image": "macos-sequoia-15.6-xcode-26.0"
@@ -96,14 +98,17 @@
         "APP_CHECK_PROVIDER": "production",
         "EVENT_REGISTRATION_CLIENT_ENABLED": "true",
         "CITY_MANAGEMENT_CLIENT_ENABLED": "false",
-        "PROMOTION_AUDIENCE_CLIENT_ENABLED": "false"
+        "PROMOTION_AUDIENCE_CLIENT_ENABLED": "false",
+        "EVENT_ATTENDANCE_CLIENT_ENABLED": "true"
       },
       "channel": "production"
     },
     "performance-audit": {
       "extends": "production",
       "autoIncrement": false,
-      "android": { "buildType": "app-bundle" }
+      "android": {
+        "buildType": "app-bundle"
+      }
     },
     "play-internal": {
       "extends": "registration-testflight",
@@ -112,6 +117,11 @@
         "buildType": "app-bundle"
       },
       "channel": "preview"
+    },
+    "store-testing": {
+      "extends": "production",
+      "channel": "preview",
+      "distribution": "store"
     }
   },
   "submit": {
@@ -127,6 +137,16 @@
       }
     },
     "play-internal": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "completed"
+      }
+    },
+    "store-testing": {
+      "ios": {
+        "appleTeamId": "D36Y75H5BU",
+        "ascAppId": "6782770347"
+      },
       "android": {
         "track": "internal",
         "releaseStatus": "completed"

@@ -1,7 +1,8 @@
 # Event attendance responses — next release candidate
 
-Status: implemented locally, disabled by default; not deployed, built or sent OTA.
-The user is holding the next release for further changes.
+Status: 4 December 2026 — the user authorised push, deployment, new iOS/Android
+builds and TestFlight/Google Play testing submission. Version 2.1.2 enables the
+attendance feature. Production store publication remains a separate step.
 
 ## Agreed behaviour
 
@@ -41,4 +42,9 @@ Anonymous sessions remain susceptible to deliberate repeat identities. Existing 
 - `node scripts/verify-source.js`: source and UI bindings.
 - Web: `node --test tests/*.test.mjs`, `node tools/check-unified-web.mjs`, production build.
 
-These local checks do not claim production deployment, live Firestore emulator verification or physical-device validation. GitHub synchronisation is blocked by the account-suspended response reported by GitHub; retain local commits until access is restored.
+The exact additive rules candidate also passed isolated Firebase Auth and Firestore
+emulators: real concurrent transactions, own-query access, cross-user denial,
+direct totals read/write denial, own-write denial and private callable totals.
+Physical-device acceptance is still required. Deployment/build outcomes are
+recorded in `TESTING_RELEASE_2_1_2.md`. GitHub synchronisation remains blocked by
+the account-suspended HTTP 403 response; retain local commits until access returns.

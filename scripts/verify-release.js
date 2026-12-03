@@ -23,9 +23,17 @@ const androidStreamPackage = read('android/app/src/main/java/info/siza/community
 const androidStreamManager = read('android/app/src/main/java/info/siza/communityevents/app/AndroidRootEncoderLiveStreamManager.java');
 const androidStreamView = read('android/app/src/main/java/info/siza/communityevents/app/AndroidRootEncoderLiveStreamView.java');
 
+if (eas.build.production.env.EVENT_ATTENDANCE_CLIENT_ENABLED !== 'true'
+    || eas.build['store-testing']?.extends !== 'production'
+    || eas.build['store-testing']?.channel !== 'preview'
+    || eas.submit['store-testing']?.android?.track !== 'internal'
+    || eas.submit['store-testing']?.ios?.ascAppId !== '6782770347') {
+  throw new Error('Attendance-enabled store testing must use the existing app identities, preview OTA channel and Play internal track.');
+}
+
 if (app.name !== 'Community Connect Australia') throw new Error(`Unexpected store name: ${app.name}`);
-if (app.version !== '2.1.1' || packageJson.version !== app.version) {
-  throw new Error('App and package release versions must both be 2.1.1.');
+if (app.version !== '2.1.2' || packageJson.version !== app.version) {
+  throw new Error('App and package release versions must both be 2.1.2.');
 }
 if (app.android?.package !== 'info.siza.communityevents.app') throw new Error('Unexpected Android application ID.');
 if (app.ios?.bundleIdentifier !== 'info.siza.communityevents') throw new Error('Unexpected iOS bundle identifier.');
@@ -41,7 +49,7 @@ if (!(app.plugins || []).includes('./plugins/with-rnfirebase-cocoapods')) {
   throw new Error('The iOS Firebase CocoaPods resolver plugin is required.');
 }
 
-if (!/versionName\s+["']2\.1\.1["']/.test(androidGradle)) throw new Error('Checked-in Android versionName is not 2.1.1.');
+if (!/versionName\s+["']2\.1\.2["']/.test(androidGradle)) throw new Error('Checked-in Android versionName is not 2.1.2.');
 if (!new RegExp(`versionCode\\s+${Number(app.android.versionCode)}\\b`).test(androidGradle)) {
   throw new Error(`Checked-in Android versionCode does not match app.json (${app.android.versionCode}).`);
 }
@@ -215,4 +223,4 @@ const colorType = png[25];
 if (width !== 1024 || height !== 1024) throw new Error(`Store icon must be 1024x1024, found ${width}x${height}.`);
 if (colorType === 4 || colorType === 6) throw new Error('Store icon contains an alpha channel; iOS icons must be opaque.');
 
-console.log('Release configuration check passed: v2.1.1/build baseline 63, registration-only tester profiles, existing store identities, production Firebase/App Check settings, canonical SIZA.info legal links, API 36, device-tested maps dependency, stable Android RootEncoder streaming, native iOS sample-buffer PiP with user-owned RTMP lifecycle, static iOS frameworks with Firebase CocoaPods, api.video/HaishinKit Xcode 26 compatibility fixes, pinned Xcode 26.0/iOS 26 SDK image, and opaque 1024px icon verified.');
+console.log('Release configuration check passed: v2.1.2/build baseline 63, registration-only tester profiles, existing store identities, production Firebase/App Check settings, canonical SIZA.info legal links, API 36, device-tested maps dependency, stable Android RootEncoder streaming, native iOS sample-buffer PiP with user-owned RTMP lifecycle, static iOS frameworks with Firebase CocoaPods, api.video/HaishinKit Xcode 26 compatibility fixes, pinned Xcode 26.0/iOS 26 SDK image, and opaque 1024px icon verified.');
