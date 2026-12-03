@@ -11,6 +11,7 @@ for (const name of [
 
 Object.assign(exports, require('./notification-matrix').register());
 Object.assign(exports, require('./queued-email').register());
+Object.assign(exports, require('./event-attendance').register());
 
 // Profile-completion writer owns welcome/admin signup notices; retain old trigger identity without duplicate mail.
 exports.onUserCreated = require('firebase-functions/v2/firestore').onDocumentCreated({ document: 'users/{uid}', region: 'australia-southeast1' }, async () => null);

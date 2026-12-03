@@ -12,7 +12,7 @@ function normaliseOption(option) {
   };
 }
 
-export default function CompactSelect({ options = [], value, onChange, placeholder = 'Choose an option', title = 'Choose an option', disabled = false, compact = false, accessibilityLabel }) {
+export default function CompactSelect({ options = [], value, onChange, placeholder = 'Choose an option', title = 'Choose an option', disabled = false, compact = false, accessibilityLabel, stopPropagation = false }) {
   const [open, setOpen] = useState(false);
   const rows = useMemo(() => options.map(normaliseOption), [options]);
   const selected = rows.find(option => option.value === value);
@@ -24,7 +24,7 @@ export default function CompactSelect({ options = [], value, onChange, placehold
         accessibilityLabel={accessibilityLabel || title}
         accessibilityState={{ expanded: open, disabled }}
         disabled={disabled}
-        onPress={() => setOpen(true)}
+        onPress={event => { if (stopPropagation) event.stopPropagation?.(); setOpen(true); }}
         style={({ pressed }) => [styles.trigger, compact && styles.compactTrigger, disabled && styles.disabled, pressed && styles.pressed]}
       >
         <Text numberOfLines={1} style={[styles.triggerText, compact && styles.compactText, !selected && styles.placeholder]}>

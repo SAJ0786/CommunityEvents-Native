@@ -58,6 +58,7 @@ export default ({ config }) => ({
     // Opt in only for a reviewed test/release environment with deployed prerequisites.
       // Store builds and dedicated registration tester profiles explicitly opt in.
     eventRegistrationEnabled: process.env.EVENT_REGISTRATION_CLIENT_ENABLED === 'true',
+    eventAttendanceEnabled: process.env.EVENT_ATTENDANCE_CLIENT_ENABLED === 'true',
     cityManagementEnabled: process.env.CITY_MANAGEMENT_CLIENT_ENABLED === 'true',
     promotionAudienceEnabled: process.env.PROMOTION_AUDIENCE_CLIENT_ENABLED === 'true',
     androidCertificateSha1,

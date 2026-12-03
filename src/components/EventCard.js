@@ -1,4 +1,5 @@
 import Image from './OptimizedImage';
+import EventAttendance from './EventAttendance';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -148,6 +149,7 @@ export default function EventCard({ event, onPress, onToggleSaved, isSaved, savi
           </View>
         </View>
         {registrationActionLabel ? <View style={styles.registrationCaption}><MaterialCommunityIcons color={colors.blue} name="clipboard-text-outline" size={14}/><Text style={styles.registrationCaptionText}>{registrationActionLabel}</Text></View> : null}
+        <EventAttendance event={event} />
         <MaterialCommunityIcons color={colors.blue} name="chevron-right" size={22} style={styles.disclosureIcon} />
         {onToggleSaved ? (
           <Pressable

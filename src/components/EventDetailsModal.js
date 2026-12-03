@@ -1,4 +1,5 @@
 import Image from './OptimizedImage';
+import EventAttendance from './EventAttendance';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -435,6 +436,7 @@ export default function EventDetailsModal({
                 </View>
 
                 {registrationLoading && <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}><ActivityIndicator color={colors.tealDark} /><Text style={styles.notes}>Loading registration details…</Text></View>}
+                {!registrationLoading && <EventAttendance event={event} expanded profile={profile} />}
                 {onRetryRegistration && <ActionButton icon="reload" label="Retry registration details" onPress={onRetryRegistration} />}
                 <View style={styles.actionGrid}>
                   {registrationDetail && !unavailableRegistration && <ActionButton icon="clipboard-edit-outline" label={registrationDetail.ownRegistration?.status === 'registered' ? 'Edit registrations' : 'Register for event'} onPress={onRegister} disabled={!registrationDetail.canRegister && !registrationDetail.canEditRegistration} />}
