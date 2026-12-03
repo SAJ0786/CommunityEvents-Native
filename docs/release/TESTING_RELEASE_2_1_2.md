@@ -37,4 +37,71 @@ source, OTA and web verification are recorded with delivery results below.
 GitHub fetch for both approved origins returned HTTP 403, account suspended.
 Local commits are retained; remote sync cannot be claimed.
 
-Backend/rules deployment, build IDs and store submission outcomes: in progress.
+Backend and rules: deployed and verified. The three attendance functions are
+ACTIVE with the feature enabled. The deployed rules exactly match the backed-up
+live rules plus the reviewed attendance-only addition. Both callables reject
+unauthenticated requests. No real event/attendance records were written for checks.
+
+Web: 327 tests and unified production build passed. Hosting deployed; live index
+and attendance JavaScript were SHA-256 verified at https://communityconnect.siza.info.
+Web source commit: `9a4aac7`. Native build source: `0100223`.
+
+Native checks passed: source/UI binding, release config, complete-profile gate,
+required-city gate, image tests, attendance tests and OTA configuration/runtime
+probes. Physical-device acceptance is for the testing builds.
+
+- iOS 2.1.2 (17): build `30b00378-812f-4c7f-bb0d-ad2a0b7e5517`,
+  submission `adb35070-f226-403d-bc5d-29609b8357c3`.
+- Android 2.1.2 (111): build `cc8d9495-da43-485c-9682-38ae687ebcd7`,
+  internal submission `5678d9ae-f065-4c6d-8073-db42460de1da`.
+
+Both builds and both EAS submissions finished successfully on 4 December 2026
+(Australia/Sydney). App Store Connect confirms build 17 is VALID and
+IN_BETA_TESTING; external testing is READY_FOR_BETA_SUBMISSION. Android was
+submitted to the internal track with releaseStatus=completed. Store device
+availability may take time to propagate. Public production release is unchanged.
+Apple initially required a current agreement; the user confirmed accepting it.
+The first iOS submission scheduling attempt rejected the paid What to Test option;
+rescheduling without that parameter succeeded without rebuilding.
+
+OTA runtime fingerprints: iOS `c3e6110a5d8864ea50484364ab6d1c836deb5004`,
+Android `0a2bf88d3a7dbb88cacd50229feea7f4f3e42d2d`; both use preview.
+
+Apple sent ITMS-90725 after the successful iOS upload: the notice states that
+uploads/distribution submissions from April 2027 must use iOS 27 SDK / Xcode 27
+or later. This is recorded as a future SDK migration task, not a rejection of
+the current testing upload. The signed IPA confirms the expected app identity,
+2.1.2 (17), enabled OTA, preview channel and matching bundled runtime fingerprint.
+The matching non-secret attendance flag is also set in the EAS production
+environment so future compatible exports retain the feature.
+
+## Final package checks
+
+Both downloaded archives passed ZIP integrity, application-ID and version checks.
+Both bundled runtime fingerprints match EAS metadata. The Android bundle contains
+the native ExpoImageModule and R8 mapping; bundletool validation passed and
+jarsigner reported jar verified. The IPA contains signing resources and the
+expected preview OTA channel. Physical-device acceptance remains with the testers.
+
+Artifact SHA-256:
+
+- IPA: 0912ca7bf51a6d84379b2b1863c8a2edcafe97bffff583fb6a655b4199452cf7
+- AAB: b33f61452dfb3e39b25a34ab5fde0a01f730fe2f2a83d51dd701b4f277e477ac
+
+Packages and machine-readable evidence are saved in
+C:/Users/sajja/Documents/Codex/2026-10-18/th/work/release-2026-12-04.
+
+Delivery pages:
+
+- https://expo.dev/accounts/siza-apps/projects/community-events-australia-native/submissions/adb35070-f226-403d-bc5d-29609b8357c3
+- https://expo.dev/accounts/siza-apps/projects/community-events-australia-native/submissions/5678d9ae-f065-4c6d-8073-db42460de1da
+
+Before public promotion, settle the OTA delivery channel: these testing packages
+use preview. Use the production build profile for a production-channel binary,
+or deliberately remap the preview channel after QA and reserve a new isolated
+channel for future testing. Store track promotion does not change the channel
+embedded in a package.
+
+GitHub pushes were attempted after explicit approval and rejected by the
+account-suspended HTTP 403 response for both approved repositories. Local commits
+are preserved for synchronisation after account recovery.

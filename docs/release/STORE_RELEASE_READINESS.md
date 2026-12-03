@@ -2,7 +2,9 @@
 
 Status date: 9 September 2026
 
-Candidate version: 2.1.1
+Current testing candidate: 2.1.2 — authorised 4 December 2026. See
+[testing release record](TESTING_RELEASE_2_1_2.md) for the new build/submission status.
+The older 2.1.1 launch notes below are historical.
 
 17 October authorization is limited to registration-enabled tester builds:
 `registration-testflight` then `registration-apk`, not public-store submission.
@@ -16,9 +18,17 @@ iOS bundle ID: `info.siza.communityevents`
 
 Use [FINAL_LAUNCH_CHECKLIST.md](FINAL_LAUNCH_CHECKLIST.md) for the final Deployers-account build, signing, artifact inspection and store-submission hand-off.
 
-## Next Android release to-do
+## Upcoming iOS SDK requirement
 
-- [ ] Bundle the validated Android image and R8 mapping improvements with the next planned store release after a few more changes are ready. Release timing is on hold. See the [Android performance review](../ANDROID_PERFORMANCE_REVIEW_2026_11_05.md).
+- [ ] Before the April 2027 deadline stated in Apple's ITMS-90725 notice received
+  for build 17, move to an available Xcode 27 / iOS 27 SDK build image and validate
+  Expo, Firebase, native streaming/PiP, signing and notifications. The current
+  2.1.2 (17) build uploaded successfully; the notice is a future requirement.
+  Do not replace the tested Xcode image with a guessed or unavailable image name.
+
+## Current testing release follow-up
+
+- [x] Bundle the validated Android image and R8 mapping improvements in the 2.1.2 testing candidate. The user lifted the release hold on 4 December 2026 and requested TestFlight/Play internal testing. Production acceptance and Play's re-evaluation remain pending. See the [Android performance review](../ANDROID_PERFORMANCE_REVIEW_2026_11_05.md).
 - [ ] Before submission, check signed-in flows, uploads, push notifications, deep links and crash reporting on the release candidate.
 - [ ] Include and device-test the required store-version gate on both platforms. Check startup, returning from the SMS app, sending a code, confirming a code, offline Retry and the Update button.
 - [ ] After the relevant store release is available to every intended user, verify that platform's `appReleases/{ios|android}` version/build, application ID and valid publication/expiry dates, then set `mandatory: true` alongside `enabled: true` and `storeVerified: true`. Verify each platform separately. Setting `mandatory: false` disables the required-update policy.
