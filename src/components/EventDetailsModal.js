@@ -436,9 +436,9 @@ export default function EventDetailsModal({
                 </View>
 
                 {registrationLoading && <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}><ActivityIndicator color={colors.tealDark} /><Text style={styles.notes}>Loading registration details…</Text></View>}
-                {!registrationLoading && <EventAttendance event={event} expanded profile={profile} />}
                 {onRetryRegistration && <ActionButton icon="reload" label="Retry registration details" onPress={onRetryRegistration} />}
                 <View style={styles.actionGrid}>
+                  {!registrationLoading && <EventAttendance event={event} expanded profile={profile} />}
                   {registrationDetail && !unavailableRegistration && <ActionButton icon="clipboard-edit-outline" label={registrationDetail.ownRegistration?.status === 'registered' ? 'Edit registrations' : 'Register for event'} onPress={onRegister} disabled={!registrationDetail.canRegister && !registrationDetail.canEditRegistration} />}
                   {onEditRegistrationForm && <ActionButton icon="form-select" label="Edit Registration form" onPress={onEditRegistrationForm} />}
                   {onRegistrationResponses && <ActionButton icon="clipboard-list-outline" label="Registration responses" onPress={onRegistrationResponses} />}

@@ -105,3 +105,24 @@ embedded in a package.
 GitHub pushes were attempted after explicit approval and rejected by the
 account-suspended HTTP 403 response for both approved repositories. Local commits
 are preserved for synchronisation after account recovery.
+
+## Compact attendance refinement — 4 December 2026
+
+The user approved the visual preview. The response control is now a transparent
+outline icon with its short label beneath, in the collapsed card's existing
+utility space. It adds no row or card height. Expanded attendee controls sit with
+the existing actions; authorised organiser/admin totals use three compact icons
+and numbers, without repeated labels or panels. Tap opens Going, Not sure,
+Not going and Clear response. Refresh, error recovery and the registration-only
+booking reminder are inside the menu so they cannot enlarge collapsed cards.
+
+This is a UI-only change. Release-environment runtime resolution matches the
+existing testing binaries exactly on both platforms. No new build is required.
+Planned delivery is web Hosting plus preview OTA for iOS 17 / Android 111.
+Old production binaries are not targeted.
+
+Checks: 9 attendance/backend/UI cases, 57 registration integration cases, 327 web
+cases, native source/UI binding and web production build passed. A browser fixture
+at 320/390/768 px measured exact collapsed height parity, transparent backgrounds,
+choice/clear without expansion, keyboard focus/Escape and three summary icons.
+Git fetch is currently blocked by unavailable non-interactive GitHub credentials.

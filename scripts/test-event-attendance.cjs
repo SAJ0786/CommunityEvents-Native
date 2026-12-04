@@ -87,11 +87,17 @@ test('validation, active-account and release gates reject forged writes',async()
   await assert.rejects(disabled.getEventAttendance(f.request('guest1')),{code:'failed-precondition'});
 });
 function component(file,state) {
- const exports={};const React={createElement:(type,props,...children)=>({type,props:{...props,children}}),useState:value=>[value,()=>{}]};
+ let index=0;const hooks=[];
+ const exports={};const React={createElement:(type,props,...children)=>({type,props:{...props,children}}),useEffect:()=>{},
+  useRef:initial=>{const i=index++;return hooks[i]||(hooks[i]={current:initial||{getBoundingClientRect:()=>({left:300,bottom:140}),focus:()=>{},measureInWindow:callback=>callback(300,90,44,40)}});},
+  useState:initial=>{const i=index++;if(!(i in hooks))hooks[i]=initial;return[hooks[i],value=>{hooks[i]=typeof value==='function'?value(hooks[i]):value;}];}};
  const code=babel.transformSync(fs.readFileSync(file,'utf8'),{configFile:false,babelrc:false,plugins:[require.resolve('@babel/plugin-transform-react-jsx'),require.resolve('@babel/plugin-transform-modules-commonjs')]}).code;
- vm.runInNewContext(code,{exports,require:name=>{
+ vm.runInNewContext(code,{exports,document:{body:{}},window:{innerWidth:390,innerHeight:844},require:name=>{
   if(name==='react')return React;
-  if(name==='react-native')return {Pressable:'button',Text:'text',View:'div',StyleSheet:{create:value=>value}};
+  if(name==='react-native')return {Pressable:'button',Text:'text',View:'div',Modal:'Modal',ScrollView:'ScrollView',ActivityIndicator:'Spinner',useWindowDimensions:()=>({width:390,height:844}),StyleSheet:{create:value=>value}};
+  if(name==='react-dom')return {createPortal:node=>node};
+  if(name==='@expo/vector-icons/MaterialCommunityIcons')return {__esModule:true,default:'NativeIcon'};
+  if(name==='lucide-react')return Object.fromEntries(['ThumbsUp','CircleHelp','ThumbsDown','CircleX','Check','CircleAlert'].map(name=>[name,name]));
   if(name.includes('useEventAttendance'))return {__esModule:true,default:()=>state};
   if(name.includes('attendanceService'))return {ATTENDANCE_ENABLED:true};
   if(name.includes('attendanceModel'))return load(path.join(__dirname,'../src/attendance/attendanceModel.js'));
@@ -99,30 +105,31 @@ function component(file,state) {
   if(name.endsWith('.css'))return {};
   if(name.endsWith('/theme'))return {colors:{},radius:{},spacing:{},typography:{}};
   throw Error('Unexpected import '+name);
- }});return exports.default;
+ }});return props=>{index=0;return exports.default(props);};
 }
-function nodes(node) {return Array.isArray(node)?node.flatMap(nodes):node&&node.props?[node,...nodes(node.props.children)]:[];}
+function nodes(node) {return Array.isArray(node)?node.flatMap(nodes):node&&node.props?(node.type==='Modal'&&!node.props.visible?[]:[node,...nodes(node.props.children)]):[];}
 test('guest native and web controls preserve card state, show choice icons, and expose server totals only',async()=>{
  const files=[path.join(__dirname,'../src/components/EventAttendance.js'),path.join(__dirname,'../../community-events-deployer/src/components/EventAttendance.jsx')];
  for(const file of files){
   const choices=[];const state={loading:false,response:null,busy:false,detail:null,respond:async value=>choices.push(value),refresh:()=>{},reload:()=>{}};
   const Card=component(file,state);const event={id:'e',registrationOnly:true,status:'approved'};
   let tree=Card({event});let all=nodes(tree);
-  const select=all.find(node=>node.type==='select'||node.type==='CompactSelect');assert.equal(select.props.disabled,false);
+  const select=all.find(node=>(node.props['aria-label']||node.props.accessibilityLabel||'').startsWith('Your attendance response:'));assert.equal(select.props.disabled,false);
+  if(file.endsWith('.js'))assert.equal(tree.props.style.position,'absolute','native control cannot add collapsed card height');
+  else assert.match(tree.props.className,/--docked/);
   let stopped=false;
-  if(select.type==='select'){
-    tree.props.onClick({stopPropagation:()=>stopped=true});
-    await select.props.onChange({stopPropagation:()=>stopped=true,target:{value:'going'}});
-  }else{
-    assert.equal(select.props.stopPropagation,true);stopped=true;
-    await select.props.onChange('going');
-  }
+  (select.props.onPress||select.props.onClick)({stopPropagation:()=>stopped=true});
+  tree=Card({event});
+  const going=nodes(tree).find(node=>node.props.accessibilityLabel==='Going'||node.props.role==='menuitemradio'&&JSON.stringify(node.props.children).includes('Going'));
+  assert.ok(going);(going.props.onPress||going.props.onClick)({stopPropagation:()=>stopped=true});
+  await Promise.resolve();await Promise.resolve();
   assert.equal(stopped,true);assert.deepEqual(choices,['going']);
   state.response='going';tree=Card({event,expanded:true});assert.match(JSON.stringify(tree),/Your response/);assert.match(JSON.stringify(tree),/Complete event registration/);
-  assert.equal(nodes(tree).some(node=>node.props['aria-label']==='Attendance response totals'||node.props.accessibilityLabel==='Attendance response totals'),false);
+  assert.equal(nodes(tree).some(node=>/responses$/.test(node.props['aria-label']||node.props.accessibilityLabel||'')),false);
   state.detail={result:{canRespond:true,totals:{going:12,unsure:3,notGoing:2}}};
-  tree=Card({event,expanded:true});assert.match(JSON.stringify(tree),/Refresh totals/);assert.match(JSON.stringify(tree),/12/);
-  tree=Card({event:{...event,status:'cancelled'},expanded:true});assert.equal(nodes(tree).find(node=>node.type==='select'||node.type==='CompactSelect').props.disabled,true);
+  tree=Card({event,expanded:true});assert.equal(nodes(tree).filter(node=>/responses$/.test(node.props['aria-label']||node.props.accessibilityLabel||'')).length,3);
+  assert.match(JSON.stringify(tree),/12/);
+  tree=Card({event:{...event,status:'cancelled'},expanded:true});assert.equal(nodes(tree).find(node=>(node.props['aria-label']||node.props.accessibilityLabel||'').startsWith('Your attendance response:')).props.disabled,true);
  }
 });
 test('account cleanup is retry-safe, leaves other users counted, and clears removed events',async()=>{
