@@ -118,7 +118,7 @@ booking reminder are inside the menu so they cannot enlarge collapsed cards.
 
 This is a UI-only change. Release-environment runtime resolution matches the
 existing testing binaries exactly on both platforms. No new build is required.
-Planned delivery is web Hosting plus preview OTA for iOS 17 / Android 111.
+Delivered via web Hosting plus preview OTA for iOS 17 / Android 111.
 Old production binaries are not targeted.
 
 Checks: 9 attendance/backend/UI cases, 57 registration integration cases, 327 web
@@ -126,3 +126,12 @@ cases, native source/UI binding and web production build passed. A browser fixtu
 at 320/390/768 px measured exact collapsed height parity, transparent backgrounds,
 choice/clear without expansion, keyboard focus/Escape and three summary icons.
 Git fetch is currently blocked by unavailable non-interactive GitHub credentials.
+
+Published iOS group: 7e226670-9b62-48ef-9b28-a7c7a947c2c0;
+update: 01a23e5f-96f0-7924-a107-54feb0e8e50f.
+Published Android group: 420c49b1-4b3f-4858-abfe-c4c8a6d2ee4c;
+update: 01a23e5f-96f0-7092-81cb-186ecb4df797.
+Source: native 80ece46, web d3f4564. Live web files were hash-verified; requests
+to Expo with each testing runtime and preview channel returned the exact expected
+new update ID. Physical-device receipt/application is not claimed. Fully close
+and reopen the testing app twice while online to download and apply the update.
