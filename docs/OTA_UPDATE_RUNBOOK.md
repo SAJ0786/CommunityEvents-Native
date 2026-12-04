@@ -1,5 +1,9 @@
+# Current routing â€” 4 December 2026
 
-## Published Hijri date OTA — 2 November 2026
+Production readiness supersedes older channel examples below. Builds 17/111 use the embedded preview name, now mapped to the production branch. Never send test updates to preview. New test profiles/channel use testing. Use the release/2.1.2-sdk54 Git branch for runtime-compatible fixes to 17/111; main contains future build configuration changes. See docs/release/PRODUCTION_READINESS_2026_12_04.md.
+
+
+## Published Hijri date OTA ï¿½ 2 November 2026
 
 Source: 152954e3b620f28c2ac9a46db77b8b9dc2d65630. Production OTA for both platforms; store binaries remain iOS 2.1.1 (16) and Android 2.1.1 (110). Prefills today on selecting Hijri, converts immediately, and validates completed day/year edits on blur. Past completed dates reset to today. Tests, source checks and production runtime compatibility passed. Both live production manifests verified at 2026-11-01T19:33:24.362410+00:00. Device application is not claimed. No web or backend deployment.
 
@@ -143,7 +147,7 @@ Production EAS environment includes the Maps key and the same release/App Check/
 1. Check the approved native origin/main and preserve unrelated files.
 2. Run release/source checks and applicable regressions. Run `npx eas-cli@latest env:exec production "npm run test:ota" --non-interactive` to check native configuration and verify that a JavaScript-only edit preserves runtime while a temporary native edit changes it. The test restores original source bytes in finally blocks.
 3. Review native/runtime changes. If the fingerprint differs from installed binaries, create a new build instead of trying to force an OTA update onto an incompatible runtime.
-4. Publish only when explicitly requested. Start with the preview channel: `npx eas-cli@latest update --channel preview --environment production --message "Describe the fix"`.
+4. Publish only when explicitly requested. Start with the isolated testing channel: `npx eas-cli@latest update --channel testing --environment production --message "Describe the fix"`.
 5. Test on an OTA-enabled preview binary with the matching native runtime. Close/reopen to download, then close/reopen again to apply. Confirm the update ID/channel/runtime in EAS, cold launch, offline fallback and affected features. Testing configuration and release exports alone does not prove on-device OTA application.
 6. Promote the tested update group to production only with the user's release instruction. Record group IDs, source commit, runtimes, tests and rollback target. Use staged rollout where appropriate and monitor errors. Use EAS Update rollback/republish controls if necessary.
 

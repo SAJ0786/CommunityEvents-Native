@@ -25,10 +25,10 @@ const androidStreamView = read('android/app/src/main/java/info/siza/communityeve
 
 if (eas.build.production.env.EVENT_ATTENDANCE_CLIENT_ENABLED !== 'true'
     || eas.build['store-testing']?.extends !== 'production'
-    || eas.build['store-testing']?.channel !== 'preview'
+    || eas.build['store-testing']?.channel !== 'testing'
     || eas.submit['store-testing']?.android?.track !== 'internal'
     || eas.submit['store-testing']?.ios?.ascAppId !== '6782770347') {
-  throw new Error('Attendance-enabled store testing must use the existing app identities, preview OTA channel and Play internal track.');
+  throw new Error('Attendance-enabled store testing must use the existing app identities, isolated testing OTA channel and Play internal track.');
 }
 
 if (app.name !== 'Community Connect Australia') throw new Error(`Unexpected store name: ${app.name}`);

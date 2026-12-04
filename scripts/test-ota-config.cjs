@@ -7,7 +7,9 @@ assert.equal(app.updates.enabled,true);assert.equal(app.updates.url,'https://u.e
 assert.equal(app.updates.checkAutomatically,'ON_LOAD');assert.equal(app.updates.fallbackToCacheTimeout,0);
 assert.notEqual(app.updates.disableAntiBrickingMeasures,true);
 assert.equal(eas.build.production.channel,'production');
-for(const name of ['preview','registration-testflight','play-internal','registration-apk'])assert.equal(eas.build[name].channel,'preview');
+for(const name of ['development','apk','preview','ios-simulator','ios-personal-testflight','registration-testflight','play-internal','registration-apk','store-testing']) {
+ if(name!=='development')assert.equal(eas.build[name].channel,'testing',name+' must not reuse the retired preview release channel');
+}
 const manifest=read('android/app/src/main/AndroidManifest.xml');
 assert.match(manifest,/android:name="expo.modules.updates.ENABLED" android:value="true"/);
 assert.match(manifest,/android:name="expo.modules.updates.EXPO_UPDATE_URL"\s+android:value="https:\/\/u.expo.dev\/b05d73eb-a069-4503-be44-ceb149f4a4fe"/);

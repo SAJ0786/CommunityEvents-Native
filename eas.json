@@ -25,7 +25,7 @@
         "APP_RELEASE_MODE": "tester",
         "APP_CHECK_PROVIDER": "debug"
       },
-      "channel": "preview"
+      "channel": "testing"
     },
     "preview": {
       "environment": "preview",
@@ -34,7 +34,7 @@
         "APP_RELEASE_MODE": "tester",
         "APP_CHECK_PROVIDER": "debug"
       },
-      "channel": "preview"
+      "channel": "testing"
     },
     "ios-simulator": {
       "environment": "preview",
@@ -47,7 +47,7 @@
         "APP_RELEASE_MODE": "tester",
         "APP_CHECK_PROVIDER": "debug"
       },
-      "channel": "preview"
+      "channel": "testing"
     },
     "ios-personal-testflight": {
       "environment": "preview",
@@ -62,7 +62,7 @@
         "IOS_BUNDLE_IDENTIFIER": "info.siza.communityconnect.personaltest",
         "IOS_GOOGLE_SERVICES_FILE": "./GoogleService-Info.personal-test.plist"
       },
-      "channel": "preview"
+      "channel": "testing"
     },
     "registration-testflight": {
       "extends": "production",
@@ -73,7 +73,7 @@
         "CITY_MANAGEMENT_CLIENT_ENABLED": "false",
         "PROMOTION_AUDIENCE_CLIENT_ENABLED": "false"
       },
-      "channel": "preview"
+      "channel": "testing"
     },
     "registration-apk": {
       "extends": "apk",
@@ -82,7 +82,7 @@
         "CITY_MANAGEMENT_CLIENT_ENABLED": "false",
         "PROMOTION_AUDIENCE_CLIENT_ENABLED": "false"
       },
-      "channel": "preview"
+      "channel": "testing"
     },
     "production": {
       "environment": "production",
@@ -116,11 +116,11 @@
       "android": {
         "buildType": "app-bundle"
       },
-      "channel": "preview"
+      "channel": "testing"
     },
     "store-testing": {
       "extends": "production",
-      "channel": "preview",
+      "channel": "testing",
       "distribution": "store"
     }
   },
