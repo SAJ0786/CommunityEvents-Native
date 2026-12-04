@@ -45,9 +45,12 @@ The supported Expo path starts with SDK 57.0.23 and scene opt-in; SDK 58 enables
 the lifecycle by default. Updating the image alone is not a validated migration.
 Firebase initialization and custom livestream/PiP dependencies need validation.
 
-The user has been asked whether today's tested release or completing this native
-migration first takes priority. No SDK/dependency/image change has been applied
-while that choice is pending. No SDK 27 readiness is claimed.
+The user confirmed the native SDK 27 migration and testing must finish before
+public rollout, accepting the delay. Public rollout stays held. A separate
+personal/invitation-only events brief is being finalised before implementing that
+new feature. npm metadata confirms stable Expo 58 packages are available; the
+supported scene lifecycle and all native dependencies still require migration
+and validation. No SDK 27 readiness is claimed yet.
 
 Primary references:
 
