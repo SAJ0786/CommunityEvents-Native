@@ -92,6 +92,7 @@
           "android": {
             "compileSdkVersion": 36,
             "targetSdkVersion": 36,
+            "useLegacyPackaging": true,
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
             "extraProguardRules": "-keep @interface expo.modules.kotlin.records.Field { *; }\n-keep class expo.modules.notifications.** { *; }"

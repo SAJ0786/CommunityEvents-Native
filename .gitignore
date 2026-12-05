@@ -21,6 +21,7 @@ coverage/
 *.keystore
 release-artifacts/
 .DS_Store
+__pycache__/
 .env
 .env.local
 firebase-test-lab/robo/*.generated.json

@@ -28,6 +28,7 @@ Use [FINAL_LAUNCH_CHECKLIST.md](FINAL_LAUNCH_CHECKLIST.md) for the final Deploye
 
 ## Current testing release follow-up
 
+- [ ] Include the 5 December native-library extraction mitigation in the next combined Android build. Run the [startup crash package checks and installation tests](ANDROID_STARTUP_CRASH_2026_12_05.md) on the actual new AAB before release. Build 111 is not certified as fixing this crash. User requested holding the replacement build until the remaining changes are ready.
 - [x] Bundle the validated Android image and R8 mapping improvements in the 2.1.2 testing candidate. The user lifted the release hold on 4 December 2026 and requested TestFlight/Play internal testing. Production acceptance and Play's re-evaluation remain pending. See the [Android performance review](../ANDROID_PERFORMANCE_REVIEW_2026_11_05.md).
 - [ ] Before submission, check signed-in flows, uploads, push notifications, deep links and crash reporting on the release candidate.
 - [ ] Include and device-test the required store-version gate on both platforms. Check startup, returning from the SMS app, sending a code, confirming a code, offline Retry and the Update button.

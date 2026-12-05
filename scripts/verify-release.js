@@ -42,6 +42,10 @@ if (!app.ios?.buildNumber) throw new Error('iOS buildNumber is required.');
 if (app.ios?.supportsTablet !== false) throw new Error('This release is scoped to iPhone and must not claim untested iPad support.');
 
 const buildProperties = (app.plugins || []).find(plugin => Array.isArray(plugin) && plugin[0] === 'expo-build-properties');
+if (buildProperties?.[1]?.android?.useLegacyPackaging !== true ||
+    !/^expo\.useLegacyPackaging=true\r?$/m.test(gradleProperties)) {
+  throw new Error('Android native-library extraction must be enabled in both app.json and the checked-in Gradle properties. See ANDROID_STARTUP_CRASH_2026_12_05.md.');
+}
 if (buildProperties?.[1]?.ios?.useFrameworks !== 'static') {
   throw new Error('iOS must use static frameworks with the Firebase CocoaPods resolver.');
 }
