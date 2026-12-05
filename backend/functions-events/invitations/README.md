@@ -1,0 +1,81 @@
+# Meta invitation integration — prepared, not activated
+
+The user selected direct Meta WhatsApp API on 6 December 2026. These server-only
+modules are the first integration stage, shared by future native and web flows.
+They are intentionally not imported/exported by email-entrypoints.js. They have
+no production endpoint, worker trigger, scheduler or credentials. Do not enable
+them merely because account setup is complete.
+
+- meta-client.js: Node 22 fetch adapter, approved template, strict AU mobiles,
+  fixed Meta endpoint, bounded request timeout, redacted outcome classification,
+  raw-body webhook signature verification.
+- delivery.js: dependency-injected Firestore list/outbox and consent checks.
+  Requires a real server-side authoriseEvent transaction hook before integration.
+- webhook.js: HTTP handler factory with GET verification, POST HMAC, correct
+  account/number filtering, status callbacks and STOP handling callbacks.
+- template.example.json: proposed approval request, not an approved template.
+
+## Integration contract
+
+authoriseEvent(tx, {actorUid, kind, eventId}) MUST read the current event and active
+account in the transaction. The actor UID comes from verified Firebase auth, not
+request.data. Return only trusted fields: ownerUid, organiserType, visibility,
+available, hidden, hostName. The service additionally requires current ownership,
+personal/private organiser type, invitation-only visibility and availability.
+No implicit admin override permits sending as another organiser.
+
+This hook is NOT implemented yet: invitation-only event storage, private ACLs,
+admin moderation and owner-only hidden access must first be implemented across
+ordinary/registration readers, cards, search, calendar, posters and notification
+links. Existing organiserType=private means personal organiser, not secret event.
+Never create confidential invitation-only events in the currently broadly
+readable ordinary events collection while that migration is pending.
+
+Persist only selected AU numbers, deduplicated and normalised, max 50 per event.
+List creation/additions do not send. queue() accepts only event context, reads
+the saved list and queues one deterministic HMAC-indexed job per event+phone.
+Consent-required is distinct from pending; being in a host's address book is
+not permission for our business to send WhatsApp messages. Keep the phone index
+secret stable; rotating it requires a deduplication/consent migration.
+
+Use private server-only Firestore collections whatsappInvitationLists,
+whatsappInvitationOutbox and whatsappInvitationConsent. Current rules deny
+unknown collections; retain direct-client denial when integrating. Any host
+status/list view must be a separately authorised, paginated callable, never a
+public collection read. Add retention/account deletion cleanup before activation.
+
+Consent entries are server-authored evidence records with allowed=true,
+scope=event-invitations, recordedAt (epoch milliseconds), evidenceId and optional
+revokedAt. No client or host may self-certify another recipient's permission.
+Implement the first-time nonmember permission workflow before activation. A
+general inbound greeting never grants consent. Verified STOP callbacks call
+revokeConsent(), suppressing future invitations across the Community Connect
+sender; recheck consent at delivery time. Recipient usernames/BSUID-only webhook
+events require persistent identity mapping or quarantining for resolution;
+do not silently acknowledge an unresolvable opt-out. No automatic SMS fallback.
+
+## Delivery semantics
+
+pending -> sending -> accepted -> sent -> delivered -> read, as reported.
+An explicit provider rejection is rejected, not delivered. Timeout, malformed
+acceptance, server error and interrupted writes are review-required. There is no
+safe blanket retry after an ambiguous external send, so these jobs never
+automatically requeue. Provider callbacks correlate using biz_opaque_callback_data,
+the provider message ID and the recipient number. Repeated/out-of-order updates
+cannot regress a delivered/read status. A crash after provider acceptance can
+leave sending; a future scheduled reconciler must call markStale on stale jobs
+to make that uncertainty visible. Signed callbacks can subsequently resolve it.
+
+Bind onStatus to applyStatus and onOptOut to persisted suppression. Webhook
+handlers must receive Firebase's original rawBody, not JSON reserialization.
+Keep webhook endpoints active when outbound sending is paused so late delivery
+updates and opt-outs still persist. Add payload bounds, queue monitoring,
+per-host/global spending limits, abuse limits and an explicit safe-retry flow
+for confirmed rejections during the deployment integration.
+
+All account IDs and template/language/API version values come from server
+configuration. Access token, Meta App Secret, webhook verify token and phone
+HMAC secret belong in Secret Manager. No EXPO_PUBLIC/VITE secret configuration.
+
+Run `npm run test:whatsapp-invitations` from the native repository root.
+See docs/release/WHATSAPP_META_SETUP_2026_12_06.md for setup and remaining gates.

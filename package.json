@@ -4,6 +4,7 @@
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
   "scripts": {
+    "test:whatsapp-invitations": "node --test scripts/test-whatsapp-invitations.cjs",
     "test:android-startup": "node --test scripts/test-android-startup.cjs",
     "test:android-images": "node scripts/test-android-images.cjs",
     "start": "expo start",

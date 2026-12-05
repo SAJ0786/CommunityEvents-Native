@@ -1,0 +1,25 @@
+{
+  "name": "community_event_invitation",
+  "language": "en",
+  "category": "MARKETING",
+  "allow_category_change": true,
+  "components": [
+    {
+      "type": "BODY",
+      "text": "{{1}} has invited you to an event through Community Connect Australia. Open your invitation to view the details and respond.",
+      "example": { "body_text": [["Example Host"]] }
+    },
+    { "type": "FOOTER", "text": "Reply STOP to stop invitations." },
+    {
+      "type": "BUTTONS",
+      "buttons": [
+        {
+          "type": "URL",
+          "text": "View invitation",
+          "url": "https://communityconnect.siza.info/?{{1}}",
+          "example": ["https://communityconnect.siza.info/?event=example_event_id"]
+        }
+      ]
+    }
+  ]
+}

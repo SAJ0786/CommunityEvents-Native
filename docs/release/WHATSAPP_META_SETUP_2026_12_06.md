@@ -1,0 +1,117 @@
+# WhatsApp event invitations — Meta setup and implementation record
+
+Version 1.2 — 6 December 2026. Direct Meta API replaces the manual-share delivery
+proposal in the earlier invitation brief. The host's one Send invitations action
+will target the saved list through Community Connect's business sender, not open
+the host's personal WhatsApp composer or create a group.
+
+## Completed first stage
+
+Prepared backend-only Meta transport, saved-list/outbox service and signed webhook
+handler under backend/functions-events/invitations. This is an integration
+foundation, not a completed invitation-only feature. No production functions
+were exported, deployed or configured. No messages were sent, paid services
+purchased, new native builds started or existing public events changed.
+
+The proposed approved-template contract is one positional body variable (host
+name) and one dynamic URL button. Messages contain no private address, poster,
+guest list or sensitive event title. Template button targets the existing event
+card URL, using event=ID for ordinary or registration=ID for registration-only.
+Opening the link must still enforce the future invitation ACL against verified
+Firebase phone identity; possession of a forwarded URL must not grant access.
+
+Automated tests cover AU number validation/deduplication, adding to the 50-number
+list, host/private/hidden controls, consent suppression, queue idempotency,
+concurrent delivery, provider ambiguity, callback ordering/recipient checks,
+webhook signatures, account/number scoping, opt-outs and webhook persistence
+failure. Tests use fake providers and a transactional Firestore fixture. They
+are not live Meta, Firebase emulator, mobile device or paid-delivery acceptance.
+
+## What the account owner needs to provide after Meta setup
+
+Nonsecret details can be supplied in chat:
+
+1. Meta App ID and business portfolio name/ID.
+2. WhatsApp Business/Messaging Account ID, exactly as labelled in the dashboard.
+3. Business Phone Number ID and the actual registered sender phone number.
+4. Approved display name and confirmation the number is registered/connected.
+5. Approved template name, exact language code, assigned category and approval
+   status. Prefer community_event_invitation, English (en); adapt server config
+   if Meta approves en_US or another name instead. Template name/language and
+   component counts must match exactly.
+6. Confirmation billing is active and any business/publishing requirements shown
+   in the dashboard are completed. Agree a monthly messaging budget before live
+   activation; do not assume that 50 per event bounds overall platform spending.
+
+Secret values must be installed directly into Google Secret Manager through a
+secure setup step, never pasted into chat or committed to source:
+
+- META_WHATSAPP_ACCESS_TOKEN: production system-user token, not temporary test token.
+- META_WHATSAPP_APP_SECRET: Meta developer App Secret for POST HMAC validation.
+- META_WHATSAPP_VERIFY_TOKEN: our generated webhook verification token, not the
+  sender's two-step verification PIN. We generate and securely store this.
+- WHATSAPP_PHONE_INDEX_SECRET: our generated stable random HMAC secret. Internal
+  only; not a Meta field or a value the account owner needs to choose.
+
+We will provide the callback URL and webhook verify-token setup once the
+deployed handler is ready. Subscribe to the messages webhook field and ensure
+the app is subscribed to the correct account. Receipt of a valid GET challenge
+does not prove POST delivery tracking or opt-out processing works.
+
+## Proposed template to submit
+
+Use backend/functions-events/invitations/template.example.json as the reference.
+This file is only a draft; Meta must approve the actual template and category.
+
+Name: community_event_invitation
+Language: English / en
+Proposed category: MARKETING (do not assume a new event invitation is utility).
+
+Body:
+
+> {{1}} has invited you to an event through Community Connect Australia. Open your invitation to view the details and respond.
+
+Example body variable: Example Host.
+Footer: Reply STOP to stop invitations.
+Button: View invitation — dynamic URL https://communityconnect.siza.info/?{{1}}
+Example URL: https://communityconnect.siza.info/?event=example_event_id
+
+Keep the button prefix aligned with the deployed/app-linked domain. If Meta
+rejects that URL-variable shape, revise the server routing/template together;
+do not approve a button that bypasses the event card or invites arbitrary URLs.
+
+## Remaining implementation / activation gates
+
+- Separate Personal/Centre organiser type from Public/Invitation only visibility.
+  Centre remains public; existing personal events keep their current visibility.
+- Implement secure invitation-only storage and every read path for ordinary and
+  registration events: queries/direct APIs, privacy/posters, feeds/calendars,
+  notifications, shared links, registration and attendance operations. Apply
+  the agreed owner/invitee/scoped-admin access and separate owner-only hidden rule.
+- Add client contact/manual selection and My Events invitations in native/web.
+  Store only selected numbers; phone verified by Firebase Auth is authoritative.
+- Add server-enforced public-to-private prohibition and add-only list limits;
+  invitation-only-to-public remains allowed. Define invite revocation carefully
+  before exposing it, preserving audit/history and remaining quota semantics.
+- Build verified recipient consent, including first-time nonmembers, evidence,
+  preferences and opt-out. Hosts cannot turn contact selection into recipient
+  consent. Meta setup alone does not resolve this product-policy requirement.
+- Bind authenticated/app-checked Firebase callables to the core service with
+  trusted owner/profile/ACL reads, protected Firestore rules and redacted status
+  responses. No admin sending impersonation. Add spend/rate caps and retention.
+- Register durable worker triggers, stale-send reconciliation and signed webhook
+  ingress; implement BSUID-only identity/suppression handling before activation.
+- Exercise duplicate jobs, revoked/hidden/deleted/converted/transferred events,
+  cancellation races, provider callback races and real Meta delivery failures.
+  An external send already accepted cannot be retracted by hiding an event.
+- Activate only after exact template approval, credentials and live tests with
+  consenting test numbers. Hold the combined production build/rollout until
+  Android startup mitigation and separate SDK 27 migration acceptance also pass.
+
+## References
+
+- https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started
+- https://developers.facebook.com/documentation/business-messaging/whatsapp/access-tokens
+- https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/overview
+- https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint
+- https://whatsappbusiness.com/policy/
