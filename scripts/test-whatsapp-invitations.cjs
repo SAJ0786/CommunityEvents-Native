@@ -184,7 +184,7 @@ test('persisted opt-out suppresses a queued invitation and interrupted sends are
 test('integration modules remain unexported from the deployed function entrypoint', () => {
   const fs = require('node:fs');
   const entry = fs.readFileSync(require('node:path').join(__dirname, '../backend/functions-events/email-entrypoints.js'), 'utf8');
-  assert.doesNotMatch(entry, /invitations\/(delivery|meta-client|webhook)/);
+  assert.doesNotMatch(entry, /invitations\/(delivery|meta-client|webhook|handlers|access-policy)/);
 });
 
 test('callbacks can arrive before send completes and never regress delivery or accept another recipient/message', async () => {

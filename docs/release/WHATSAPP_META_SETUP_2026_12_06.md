@@ -1,6 +1,6 @@
 # WhatsApp event invitations — Meta setup and implementation record
 
-Version 1.3 — 6 December 2026. Direct Meta API replaces the manual-share delivery
+Version 1.4 — updated 7 December 2026. Direct Meta API replaces the manual-share delivery
 proposal in the earlier invitation brief. The host's one Send invitations action
 will target the saved list through Community Connect's business sender, not open
 the host's personal WhatsApp composer or create a group.
@@ -34,12 +34,22 @@ are now prepared in access-policy.js, still not exported/deployed. They use
 Firebase Admin account phoneNumber, ignoring editable profile phone fields,
 and read invitationOnlyEvents/{kind:eventId}, not the public legacy collection.
 The hook has been exercised with the saved-list/outbox service. The combined
-suite now contains 27 passing tests. New code enforces explicit adminCity scope,
+suite now contains 34 passing tests. New code enforces explicit adminCity scope,
 owner-only hidden cards (moderators may delete from dashboard), cancelled-event
 read-only access, public-to-private prohibition and centre-public-only writes.
 Uninvited moderators get moderation visibility, not participation entitlement.
 This does not yet enforce those policies on existing production read/write
 paths: client screens, storage writers, callables and rules migration remain.
+
+The 7 December continuation adds handlers.js: an authenticated/App Check context
+adapter for saved-list additions, queue requests, owner-only delivery status and
+the verified caller's versioned WhatsApp preference. Tests exercise the real
+access policy and outbox through this adapter, including a transferred event
+that a super admin cannot send as its former owner. This is still a factory;
+Firebase callable exports and production registration are not enabled. The
+callable binding, rate/spend controls, lifecycle cleanup and full client flow
+remain required. Business verification has been resubmitted by the account owner;
+approval alone will not activate sending or prove Cloud API/coexistence setup.
 
 The owner has submitted business verification, obtained a real phone number,
 installed WhatsApp Business, and reports linking it to the Meta account. A Meta

@@ -15,6 +15,9 @@ them merely because account setup is complete.
   account/number filtering, status callbacks and STOP handling callbacks.
 - access-policy.js: staged confidential-event access/visibility policy and
   transaction hook using Firebase Admin phone identity and server profiles.
+- handlers.js: callable handler factory for owner-only list additions, saved-list
+  queueing/status and the caller's own versioned WhatsApp consent preference.
+  Requires Firebase Auth and App Check context. No function is registered yet.
 - template.example.json: proposed approval request, not an approved template.
 
 ## Integration contract
@@ -45,8 +48,10 @@ secret stable; rotating it requires a deduplication/consent migration.
 Use private server-only Firestore collections whatsappInvitationLists,
 whatsappInvitationOutbox and whatsappInvitationConsent. Current rules deny
 unknown collections; retain direct-client denial when integrating. Any host
-status/list view must be a separately authorised, paginated callable, never a
-public collection read. Add retention/account deletion cleanup before activation.
+status/list view must be a separately authorised callable, never a public
+collection read. The prepared handler returns at most 50 safe status rows to the
+current owner, excluding provider payloads and consent evidence. Add
+retention/account deletion cleanup before activation.
 
 Consent entries are server-authored evidence records with allowed=true,
 scope=event-invitations, recordedAt (epoch milliseconds), evidenceId and optional
@@ -57,6 +62,13 @@ revokeConsent(), suppressing future invitations across the Community Connect
 sender; recheck consent at delivery time. Recipient usernames/BSUID-only webhook
 events require persistent identity mapping or quarantining for resolution;
 do not silently acknowledge an unresolvable opt-out. No automatic SMS fallback.
+
+The prepared preference handlers bind records to Admin Auth phoneNumber and the
+authenticated UID. They ignore caller-supplied phone numbers and require the
+current notice version. Registration must use enforceAppCheck:true; the context
+guard in the factory is additional validation, not a substitute for middleware
+verification. Phone changes, number recycling and account deletion still need
+explicit consent/identity lifecycle handling before activation.
 
 ## Delivery semantics
 
