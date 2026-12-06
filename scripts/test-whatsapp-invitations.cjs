@@ -5,6 +5,7 @@ const { createHmac } = require('node:crypto');
 const { createMetaClient, normalisePhone, eventSuffix, verifySignature, InvitationError } = require('../backend/functions-events/invitations/meta-client');
 const { createInvitationDelivery } = require('../backend/functions-events/invitations/delivery');
 const { createMetaWebhook } = require('../backend/functions-events/invitations/webhook');
+const { createPrivateEventAccess } = require('../backend/functions-events/invitations/access-policy');
 const phone = '+61412345678';
 const context = { actorUid: 'host', kind: 'ordinary', eventId: 'event-1' };
 
@@ -87,6 +88,28 @@ test('sending is disabled by default and requires trusted current ownership, per
     Object.keys(f.event).forEach(key => delete f.event[key]); Object.assign(f.event, original);
   }
   assert.equal(f.data.size, 0);
+});
+
+test('real private-access hook and delivery service share the same saved-list identity and recheck disabled owners', async () => {
+  const f = fixture(), secret = 'integration-test-secret-12345678901234567890';
+  let disabled = false, sends = 0;
+  f.data.set('users/host', { role: 'user' });
+  f.data.set('invitationOnlyEvents/ordinary:event-1', {
+    kind: 'ordinary', eventId: 'event-1', accessVersion: 1, ownerUid: 'host',
+    organiserType: 'personal', visibility: 'invitation-only', status: 'active', city: 'sydney', hostName: 'Host',
+  });
+  const access = createPrivateEventAccess({ db: f.db, phoneKeySecret: secret,
+    getAuthUser: async uid => ({ uid, disabled, phoneNumber: phone }) });
+  const service = createInvitationDelivery({ db: f.db, phoneKeySecret: secret, enabled: () => true,
+    authoriseEvent: access.authoriseEvent, client: { send: async () => { sends++; return { state: 'accepted', messageId: 'wamid.integration' }; } } });
+  await service.addInvitees(context, [phone]);
+  f.data.set('whatsappInvitationConsent/' + service.phoneKey(phone), { allowed: true, scope: 'event-invitations', recordedAt: 1, evidenceId: 'test' });
+  await service.queue(context);
+  await f.db.runTransaction(async tx => assert.equal((await access.checkAccess(tx, context)).canView, true));
+  disabled = true;
+  await service.deliver(f.jobId());
+  assert.equal(sends, 0);
+  assert.equal(f.jobs()[0][1].state, 'cancelled');
 });
 
 test('list deduplicates the same mobile, allows additions and enforces 50 unique numbers per event', async () => {

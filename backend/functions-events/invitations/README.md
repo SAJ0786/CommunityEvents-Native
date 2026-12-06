@@ -13,6 +13,8 @@ them merely because account setup is complete.
   Requires a real server-side authoriseEvent transaction hook before integration.
 - webhook.js: HTTP handler factory with GET verification, POST HMAC, correct
   account/number filtering, status callbacks and STOP handling callbacks.
+- access-policy.js: staged confidential-event access/visibility policy and
+  transaction hook using Firebase Admin phone identity and server profiles.
 - template.example.json: proposed approval request, not an approved template.
 
 ## Integration contract
@@ -24,8 +26,10 @@ available, hidden, hostName. The service additionally requires current ownership
 personal/private organiser type, invitation-only visibility and availability.
 No implicit admin override permits sending as another organiser.
 
-This hook is NOT implemented yet: invitation-only event storage, private ACLs,
-admin moderation and owner-only hidden access must first be implemented across
+The hook is prepared in createPrivateEventAccess, targeting a new server-only
+invitationOnlyEvents/{kind:eventId} store (accessVersion=1). It is NOT wired to
+production. Private creation/storage writers, ACL enforcement,
+admin moderation and owner-only hidden access must still be integrated across
 ordinary/registration readers, cards, search, calendar, posters and notification
 links. Existing organiserType=private means personal organiser, not secret event.
 Never create confidential invitation-only events in the currently broadly

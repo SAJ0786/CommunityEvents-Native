@@ -1,6 +1,6 @@
 # WhatsApp event invitations — Meta setup and implementation record
 
-Version 1.2 — 6 December 2026. Direct Meta API replaces the manual-share delivery
+Version 1.3 — 6 December 2026. Direct Meta API replaces the manual-share delivery
 proposal in the earlier invitation brief. The host's one Send invitations action
 will target the saved list through Community Connect's business sender, not open
 the host's personal WhatsApp composer or create a group.
@@ -28,6 +28,29 @@ failure. Tests use fake providers and a transactional Firestore fixture. They
 are not live Meta, Firebase emulator, mobile device or paid-delivery acceptance.
 
 ## What the account owner needs to provide after Meta setup
+
+Follow-up implementation: private-event policy and the real transaction hook
+are now prepared in access-policy.js, still not exported/deployed. They use
+Firebase Admin account phoneNumber, ignoring editable profile phone fields,
+and read invitationOnlyEvents/{kind:eventId}, not the public legacy collection.
+The hook has been exercised with the saved-list/outbox service. The combined
+suite now contains 27 passing tests. New code enforces explicit adminCity scope,
+owner-only hidden cards (moderators may delete from dashboard), cancelled-event
+read-only access, public-to-private prohibition and centre-public-only writes.
+Uninvited moderators get moderation visibility, not participation entitlement.
+This does not yet enforce those policies on existing production read/write
+paths: client screens, storage writers, callables and rules migration remain.
+
+The owner has submitted business verification, obtained a real phone number,
+installed WhatsApp Business, and reports linking it to the Meta account. A Meta
+account link alone does not demonstrate Cloud API registration. Preserve the
+phone account until production Phone Number ID and API status are confirmed.
+Using the phone app and API together requires supported coexistence onboarding;
+Meta documents this as a Solution Partner/Tech Provider Embedded Signup route.
+For an API-only direct migration, review the phone-app impact before changing
+registration. Do not delete the phone WhatsApp account as routine troubleshooting.
+
+Reference: https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users
 
 Nonsecret details can be supplied in chat:
 
