@@ -1,10 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Application from 'expo-application';
 import { readRequiredStoreRelease } from '../services/storeUpdate';
 import { requiredStoreUpdate, supportsStoreUpdateGate } from '../utils/storeUpdatePolicy';
 import { colors, radius, spacing, typography } from '../theme';
+import BrandedStartupScreen from './BrandedStartupScreen';
 
 const VersionCheck = createContext(null);
 export const useRequiredStoreVersion = () => useContext(VersionCheck);
@@ -49,7 +50,9 @@ export default function RequiredStoreUpdateGate({ children }) {
     mounted.current = true;
     void checkVersion(true);
     const subscription = AppState.addEventListener('change', value => {
-      if (value === 'active') void checkVersion(true);
+      // Preserve the current screen while refreshing. A required update or a
+      // failed result still covers it, and OTP actions await this same check.
+      if (value === 'active') void checkVersion();
     });
     return () => { mounted.current = false; subscription.remove(); };
   }, [checkVersion]);
@@ -62,19 +65,17 @@ export default function RequiredStoreUpdateGate({ children }) {
   return <VersionCheck.Provider value={checkVersion}>
     {verifiedOnce ? children : null}
     <Modal visible={state.status !== 'ready'} animationType="fade" onRequestClose={() => {}}>
-      <SafeAreaView style={styles.screen}>
+      {state.status === 'checking' ? <BrandedStartupScreen /> : <SafeAreaView style={styles.screen}>
         <View style={styles.panel}>
-          <Text accessibilityRole="header" style={styles.title}>{state.status === 'required' ? 'Update required' : state.status === 'error' ? 'Unable to check app version' : 'Checking app version'}</Text>
-          {state.status === 'checking' ? <ActivityIndicator color={colors.blue} /> : <>
-            <Text style={styles.text}>{state.status === 'required'
-              ? `Please update Community Connect Australia to version ${state.notice.version} before continuing.`
-              : 'Connect to the internet and try again before continuing.'}</Text>
-            {state.status === 'required' ? <Pressable accessibilityRole="button" onPress={openStore} style={styles.primary}><Text style={styles.primaryText}>Update app</Text></Pressable> : null}
-            {storeError ? <Text accessibilityRole="alert" style={styles.text}>{storeError}</Text> : null}
-            <Pressable accessibilityRole="button" onPress={() => { void checkVersion(true); }} style={styles.retry}><Text style={styles.retryText}>Check again</Text></Pressable>
-          </>}
+          <Text accessibilityRole="header" style={styles.title}>{state.status === 'required' ? 'Update required' : 'Unable to check app version'}</Text>
+          <Text style={styles.text}>{state.status === 'required'
+            ? `Please update Community Connect Australia to version ${state.notice.version} before continuing.`
+            : 'Connect to the internet and try again before continuing.'}</Text>
+          {state.status === 'required' ? <Pressable accessibilityRole="button" onPress={openStore} style={styles.primary}><Text style={styles.primaryText}>Update app</Text></Pressable> : null}
+          {storeError ? <Text accessibilityRole="alert" style={styles.text}>{storeError}</Text> : null}
+          <Pressable accessibilityRole="button" onPress={() => { void checkVersion(true); }} style={styles.retry}><Text style={styles.retryText}>Check again</Text></Pressable>
         </View>
-      </SafeAreaView>
+      </SafeAreaView>}
     </Modal>
   </VersionCheck.Provider>;
 }

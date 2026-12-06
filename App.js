@@ -35,6 +35,7 @@ import AppErrorBoundary from './src/components/AppErrorBoundary';
 import ModuleEntryScreen from './src/components/ModuleEntryScreen';
 import CompleteProfileScreen from './src/components/CompleteProfileScreen';
 import StoreUpdateNotice from './src/components/StoreUpdateNotice';
+import BrandedStartupScreen from './src/components/BrandedStartupScreen';
 import RequiredStoreUpdateGate, { useRequiredStoreVersion } from './src/components/RequiredStoreUpdateGate';
 import { useCityCatalogueRefresh } from './src/services/cityCatalogue';
 import { memberEntryState } from './src/utils/memberProfile';
@@ -1481,16 +1482,7 @@ function MainApp() {
   };
 
   if (!authResolved) {
-    return (
-      <SafeAreaView style={styles.safeArea}>
-        <ExpoStatusBar style="dark" />
-        <View style={styles.entryLoading}>
-          <Image source={logo} resizeMode="contain" style={styles.entryLoadingLogo} />
-          <ActivityIndicator color={colors.teal} size="large" />
-          <Text style={styles.loadingText}>Checking your account...</Text>
-        </View>
-      </SafeAreaView>
-    );
+    return <BrandedStartupScreen />;
   }
 
   const entryState = memberEntryState(currentUser, profile, profileLoading || authBusy);
@@ -1879,8 +1871,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  entryLoading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl },
-  entryLoadingLogo: { width: 92, height: 92 },
   listContent: {
     paddingHorizontal: spacing.lg,
     paddingBottom: 120,

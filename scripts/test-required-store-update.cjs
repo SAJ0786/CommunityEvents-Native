@@ -65,6 +65,7 @@ function fixture() {
     } },
     '../utils/storeUpdatePolicy': policy,
     '../theme': { colors: {}, radius: {}, spacing: {}, typography: {} },
+    './BrandedStartupScreen': 'BrandedStartupScreen',
   }).default;
   return {
     render() {
@@ -90,6 +91,7 @@ test('startup is covered while checking and obsolete versions get an undismissab
   let tree = f.render();
   assert.equal(tree.props.children[0], null);
   assert.equal(flatten(tree).find(n => n.type === 'Modal').props.visible, true);
+  assert.ok(flatten(tree).some(n => n.type === 'BrandedStartupScreen'));
   await settle(); tree = f.render();
   const labels = flatten(tree).filter(n => n.type === 'Text').flatMap(n => n.props.children);
   assert.ok(labels.includes('Update required'));
@@ -108,6 +110,7 @@ test('foreground checks preserve an OTP form and cover it again when the platfor
   f.setRequired(true); f.foreground();
   tree = f.render();
   assert.equal(tree.props.children[0], 'ExistingLoginForm');
+  assert.equal(flatten(tree).find(n => n.type === 'Modal').props.visible, false, 'refresh must not flash a blocking screen');
   await settle(); tree = f.render();
   assert.ok(JSON.stringify(tree).includes('Update required'));
   assert.equal(tree.props.children[0], 'ExistingLoginForm');
@@ -125,6 +128,31 @@ test('offline checks block verification and Retry uses the server again', async 
   tree = f.render();
   assert.equal(flatten(tree).find(n => n.type === 'Modal').props.visible, false);
   f.dispose();
+});
+
+test('foreground failure still blocks access without unmounting the form', async () => {
+  const f = fixture(); f.render(); await settle();
+  f.setOffline(true); f.foreground();
+  assert.equal(flatten(f.render()).find(n => n.type === 'Modal').props.visible, false);
+  await settle();
+  const tree = f.render();
+  assert.equal(tree.props.children[0], 'ExistingLoginForm');
+  assert.equal(flatten(tree).find(n => n.type === 'Modal').props.visible, true);
+  assert.equal(await tree.props.value(), false);
+  f.dispose();
+});
+
+test('startup uses Community Connect branding and accessible progress', () => {
+  const component = load('src/components/BrandedStartupScreen.js', {
+    react: { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }) },
+    'react-native': { ActivityIndicator: 'Spinner', Image: 'Image', StatusBar: 'StatusBar', Text: 'Text', View: 'View', StyleSheet: { create: x => x } },
+    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
+    '../theme': { colors: {} }, '../../assets/logo.png': 'CommunityConnectLogo',
+  }).default;
+  const tree = component();
+  assert.equal(flatten(tree).find(n => n.type === 'Image').props.source, 'CommunityConnectLogo');
+  assert.ok(JSON.stringify(tree).includes('Community Connect'));
+  assert.ok(flatten(tree).some(n => n.props.accessibilityRole === 'progressbar'));
 });
 
 test('both actual phone verification handlers return before Firebase when a version check fails', async () => {
