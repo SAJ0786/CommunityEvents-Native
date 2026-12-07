@@ -1,15 +1,26 @@
 # WhatsApp event invitations — Meta setup and implementation record
 
-Latest account update, 7 December 2026: the owner completed production setup and
-confirmed receiving a WhatsApp message from the real business sender
-+61 466 569 225. The dashboard shows Phone Number Registered, Payment Added and
-Business Verification Complete. The approved invitation template is Not created.
-Real sender Phone Number ID/Messaging Account ID, exact template approval,
+Latest account update, 7 December 2026: production setup is complete and the
+owner confirmed receipt of a template message from the real business sender
++61 466 569 225 (Phone Number ID 1531507963372981). The dashboard shows Phone
+Number Registered, Payment Added and Business Verification Complete. The owner
+subsequently submitted the invitation template, which is now in review.
+
+Both App Review videos are recorded per owner confirmation: message sending/
+receipt and template creation. The video files have not been supplied for
+inspection, and the agent has not uploaded/submitted them to Meta. A typed
+(non-template) message did not send. Its error response and whether a customer
+service window was open are unknown, so no root cause is confirmed. Meta permits
+free-form API messages only within a 24-hour customer-service window initiated
+or refreshed by the recipient messaging/calling the business. Template delivery
+alone does not prove that window is open. This distinction affects free-form
+messages; planned outbound invitations use approved templates.
+
+Messaging Account ID association, exact approved-template language/components,
 webhook/opt-out acceptance and secure server credentials remain to be confirmed.
-Successful real-sender delivery does not establish that the older test messaging
-account lock was resolved or that phone-app coexistence remains enabled.
-The review recordings can now be prepared from a successful API send/receipt
-and template creation. Automated invitations in Community Connect remain off.
+Successful real-sender delivery does not establish that the older test account
+lock was resolved or that phone-app coexistence remains enabled. Automated
+invitations in Community Connect remain off.
 
 Current continuation: see [Invitation-only events and SDK 27 release record](PRIVATE_EVENTS_AND_SDK27_2026_12_07.md).
 Business verification is now approved. Native/web private-event code and SDK 27
@@ -174,3 +185,20 @@ candidate until its association with this production phone is checked. Never
 reuse test sender 1463439980189505 / test Messaging Account 1829848654829667 for
 the real sender configuration. No access token has been requested or stored in
 this documentation.
+
+## Video completion and next submission steps — 7 December 2026
+
+The owner reported both videos recorded and successful template delivery, with
+unsuccessful typed-message delivery. The next owner action is to attach the
+sending/receiving recording to whatsapp_business_messaging and the separate
+template-creation recording to whatsapp_business_management in the Tech Provider
+App Review form, complete accurate service descriptions and any displayed
+reviewer requirements, then submit. App Review and message-template review are
+separate processes; neither approval is confirmed by recorded videos alone.
+
+If free-form messaging is tested again, first establish the customer-service
+window by sending an inbound message from the receiving WhatsApp account to
++61 466 569 225, then retry once and retain the actual error if it fails. Do not
+assume an app bug or account lock from the reported typed-message failure alone.
+
+Reference: https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages

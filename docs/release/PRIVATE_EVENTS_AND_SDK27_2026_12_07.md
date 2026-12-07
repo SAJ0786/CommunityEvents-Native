@@ -148,3 +148,16 @@ candidate until its association with this production phone is checked. Never
 reuse test sender 1463439980189505 / test Messaging Account 1829848654829667 for
 the real sender configuration. No access token has been requested or stored in
 this documentation.
+
+## Follow-up: template in review and both videos recorded
+
+On 7 December the owner confirmed the invitation template is in review and both
+App Review videos are recorded. A template message delivered; a typed API message
+did not send. No error code was supplied for the typed attempt and an active
+24-hour customer-service window was not demonstrated, so its cause remains
+unconfirmed. This does not invalidate the observed template delivery or establish
+free-form API readiness. No video inspection, Meta App Review submission, template
+approval, webhook activation or in-app invitation send is claimed by the agent.
+The next owner action is to attach both recordings to the appropriate permissions
+in the developer App Review form. Automated invitations remain disabled pending
+the recorded activation gates.
