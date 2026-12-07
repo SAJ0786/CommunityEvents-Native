@@ -23,6 +23,7 @@ function fixture({ enabled = true, integrated = false } = {}) {
   const access = integrated ? createPrivateEventAccess({ db, getAuthUser, phoneKeySecret: secret })
     : { checkAccess: async () => rights };
   const delivery = integrated ? createInvitationDelivery({ db, authoriseEvent: access.authoriseEvent,
+    authoriseRecipient:access.authoriseRecipient,
     client: { send: async () => { throw Error('No network in handler tests'); } },
     phoneKeySecret: secret, enabled: () => enabled, now: () => 10000 })
     : { phoneKey: keyFor,

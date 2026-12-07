@@ -114,7 +114,20 @@ function createPrivateEventAccess({ db, getAuthUser, phoneKeySecret }) {
     if(!rights.canView)throw new InvitationError('unavailable','Event unavailable.');
     if(bindingRef&&!binding?.boundUid)tx.set(bindingRef,{eventId:context.eventId,...(context.kind==='ordinary'?{kind:'ordinary'}:{}),boundUid:actor.uid});
   }
-  return { checkAccess, authoriseEvent, claimAccess };
+  async function authoriseRecipient(tx,{kind,eventId,phone,recipientUid}) {
+    eventSuffix(kind,eventId);
+    if(!safeId(recipientUid))return false;
+    let authUser;
+    try { authUser=await getAuthUser(recipientUid); }
+    catch(error) { if(error.code==='auth/user-not-found')return false;throw error; }
+    const profile=(await tx.get(db.collection('users').doc(recipientUid))).data();
+    const actor=authUser?.uid===recipientUid?actorFromRecords(authUser,profile):null;
+    if(actor?.phone!==phone)return false;
+    const binding=(await tx.get(db.collection(kind==='registration'?'registrationInvitees':'privateEventRecipients')
+      .doc(keyFor(phone)).collection('events').doc(eventId))).data();
+    return !binding?.boundUid || binding.boundUid===recipientUid;
+  }
+  return { checkAccess, authoriseEvent, claimAccess, authoriseRecipient };
 }
 
 module.exports = { actorFromRecords, validateVisibility, privateEventRights, createPrivateEventAccess };

@@ -3,8 +3,7 @@
 const { createHmac, randomUUID } = require('node:crypto');
 const { actorFromRecords } = require('./access-policy');
 const { InvitationError, safeId, eventSuffix } = require('./meta-client');
-const CONSENT_VERSION = 'whatsapp-event-invitations-v1';
-const CONSENT_TEXT = 'I agree to receive event invitations through WhatsApp from Community Connect Australia. I can stop these messages at any time.';
+const { CONSENT_VERSION, CONSENT_TEXT, hasCurrentConsent } = require('./consent');
 const STATES = new Set(['pending', 'consent-required', 'sending', 'accepted', 'sent', 'delivered', 'read',
   'failed', 'rejected', 'review-required', 'cancelled']);
 
@@ -62,10 +61,7 @@ function createInvitationHandlers({ db, getAuthUser, delivery, access, phoneKeyS
   async function getMyWhatsAppInvitationPreference(request) {
     const current = await actor(request);
     const saved = (await db.collection('whatsappInvitationConsent').doc(delivery.phoneKey(current.phone)).get()).data();
-    return { allowed: saved?.allowed === true && saved.scope === 'event-invitations' && !saved.revokedAt
-        && saved.recordedByUid === current.uid && saved.noticeVersion === CONSENT_VERSION
-        && typeof saved.evidenceId === 'string' && Boolean(saved.evidenceId)
-        && Number.isFinite(saved.recordedAt) && saved.recordedAt <= now(),
+    return { allowed: hasCurrentConsent(saved, now()) && saved.recordedByUid === current.uid,
       noticeVersion: CONSENT_VERSION, notice: CONSENT_TEXT };
   }
   async function setMyWhatsAppInvitationPreference(request) {

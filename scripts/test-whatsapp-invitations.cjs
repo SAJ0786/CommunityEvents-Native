@@ -6,6 +6,10 @@ const { createMetaClient, normalisePhone, eventSuffix, verifySignature, Invitati
 const { createInvitationDelivery } = require('../backend/functions-events/invitations/delivery');
 const { createMetaWebhook } = require('../backend/functions-events/invitations/webhook');
 const { createPrivateEventAccess } = require('../backend/functions-events/invitations/access-policy');
+const { CONSENT_VERSION } = require('../backend/functions-events/invitations/consent');
+const { createOptOutHandler } = require('../backend/functions-events/invitations/opt-out');
+const limits = { currency:'AUD',maxGlobalMessagesPerDay:100,maxHostMessagesPerDay:50,
+  maxGlobalMinorPerDay:10000,maxHostMinorPerDay:5000,reservationMinorPerMessage:100 };
 const phone = '+61412345678';
 const context = { actorUid: 'host', kind: 'ordinary', eventId: 'event-1' };
 
@@ -49,7 +53,7 @@ test('uncertain provider outcomes cannot silently become retryable failures', as
     { state: 'rejected', providerCode: 130429, retryable: true });
 });
 
-function fixture({ enabled = true } = {}) {
+function fixture({ enabled = true, budget = limits } = {}) {
   const data = new Map(), calls = [];
   let serial = Promise.resolve();
   const ref = key => ({ key, doc: id => ref(key + '/' + id), collection: id => ref(key + '/' + id) });
@@ -66,16 +70,20 @@ function fixture({ enabled = true } = {}) {
   } };
   let sender = async job => { calls.push(job); return { state: 'accepted', messageId: 'wamid.test' }; };
   const event = { ownerUid: 'host', organiserType: 'personal', visibility: 'invitation-only', available: true, hostName: 'Test Host' };
-  const service = createInvitationDelivery({ db, enabled: () => enabled, now: () => 10000, phoneKeySecret: 'test-key-never-use-in-production-123456789',
+  let recipientAllowed=true;
+  const service = createInvitationDelivery({ db, enabled: () => enabled, limits:budget, authoriseRecipient:async()=>recipientAllowed,
+    now: () => 10000, phoneKeySecret: 'test-key-never-use-in-production-123456789',
     client: { send: job => sender(job) }, authoriseEvent: async (tx, ctx) => {
       await tx.get(db.collection('events').doc(ctx.eventId));
       return event;
     } });
   const consent = number => data.set('whatsappInvitationConsent/' + service.phoneKey(number),
-    { allowed: true, scope: 'event-invitations', evidenceId: 'verified-opt-in', recordedAt: 9000 });
+    { allowed: true, scope: 'event-invitations', evidenceId: 'verified-opt-in', recordedAt: 9000,
+      recordedByUid:'guest',noticeVersion:CONSENT_VERSION });
   const jobs = () => [...data.entries()].filter(([key]) => key.startsWith('whatsappInvitationOutbox/'));
   const jobId = () => jobs()[0][0].split('/')[1];
-  return { service, db, data, event, calls, consent, jobs, jobId, setSender: value => { sender = value; } };
+  return { service, db, data, event, calls, consent, jobs, jobId, setSender: value => { sender = value; },
+    setRecipientAllowed:value=>{recipientAllowed=value;} };
 }
 
 test('sending is disabled by default and requires trusted current ownership, personal/private visibility and availability', async () => {
@@ -101,9 +109,11 @@ test('real private-access hook and delivery service share the same saved-list id
   const access = createPrivateEventAccess({ db: f.db, phoneKeySecret: secret,
     getAuthUser: async uid => ({ uid, disabled, phoneNumber: phone }) });
   const service = createInvitationDelivery({ db: f.db, phoneKeySecret: secret, enabled: () => true,
+    limits,authoriseRecipient:access.authoriseRecipient,
     authoriseEvent: access.authoriseEvent, client: { send: async () => { sends++; return { state: 'accepted', messageId: 'wamid.integration' }; } } });
   await service.addInvitees(context, [phone]);
-  f.data.set('whatsappInvitationConsent/' + service.phoneKey(phone), { allowed: true, scope: 'event-invitations', recordedAt: 1, evidenceId: 'test' });
+  f.data.set('whatsappInvitationConsent/' + service.phoneKey(phone), { allowed: true, scope: 'event-invitations', recordedAt: 1, evidenceId: 'test',
+    recordedByUid:'host',noticeVersion:CONSENT_VERSION });
   await service.queue(context);
   await f.db.runTransaction(async tx => assert.equal((await access.checkAccess(tx, context)).canView, true));
   disabled = true;
@@ -181,6 +191,46 @@ test('persisted opt-out suppresses a queued invitation and interrupted sends are
   assert.equal(f.jobs()[0][1].state, 'review-required');
 });
 
+test('unknown consent notices, missing identity and changed phone ownership stop queued delivery', async () => {
+  for(const change of [{noticeVersion:'old'},{recordedByUid:null},{evidenceId:''},{recordedAt:10001}]) {
+    const f=fixture();f.consent(phone);await f.service.addInvitees(context,[phone]);await f.service.queue(context);
+    Object.assign(f.data.get('whatsappInvitationConsent/'+f.service.phoneKey(phone)),change);
+    await f.service.deliver(f.jobId());assert.equal(f.calls.length,0);assert.equal(f.jobs()[0][1].state,'consent-required');
+  }
+  const f=fixture();f.consent(phone);await f.service.addInvitees(context,[phone]);await f.service.queue(context);
+  f.setRecipientAllowed(false);await f.service.deliver(f.jobId());assert.equal(f.calls.length,0);
+});
+
+test('missing/invalid spending configuration fails closed without invoking the provider', async () => {
+  for(const budget of [null,{}, {...limits,reservationMinorPerMessage:0},{...limits,currency:'USD'}]) {
+    const f=fixture({budget});f.consent(phone);await f.service.addInvitees(context,[phone]);await f.service.queue(context);
+    await f.service.deliver(f.jobId());assert.equal(f.calls.length,0);
+    assert.equal(f.jobs()[0][1].reason,'budget-not-configured');
+    assert.equal([...f.data.keys()].filter(k=>k.startsWith('whatsappInvitationBudgets/')).length,0);
+  }
+});
+
+test('concurrent distinct recipients cannot exceed either daily message or reserved spending ceilings', async () => {
+  for(const ceiling of [{maxGlobalMessagesPerDay:1},{maxHostMessagesPerDay:1},{maxGlobalMinorPerDay:100},{maxHostMinorPerDay:100}]) {
+    const f=fixture({budget:{...limits,...ceiling}}),second='+61422222222';
+    for(const p of [phone,second])f.consent(p);
+    await f.service.addInvitees(context,[phone,second]);await f.service.queue(context);
+    await Promise.all(f.jobs().map(([key])=>f.service.deliver(key.split('/')[1])));
+    assert.equal(f.calls.length,1);
+    assert.equal(f.jobs().filter(([,j])=>j.reason==='budget-limit').length,1);
+    const counters=[...f.data].filter(([key])=>key.startsWith('whatsappInvitationBudgets/'));
+    assert.equal(counters.length,2);for(const [,value] of counters){assert.equal(value.messages,1);assert.equal(value.reservedMinor,100);}
+  }
+});
+
+test('ambiguous provider outcomes retain their reservation and retries cannot charge/send twice', async () => {
+  const f=fixture();f.consent(phone);await f.service.addInvitees(context,[phone]);await f.service.queue(context);
+  f.setSender(async job=>{f.calls.push(job);throw Error('timeout');});
+  await f.service.deliver(f.jobId());await f.service.deliver(f.jobId());
+  assert.equal(f.calls.length,1);assert.equal(f.jobs()[0][1].state,'review-required');
+  for(const [key,value] of f.data)if(key.startsWith('whatsappInvitationBudgets/'))assert.equal(value.messages,1);
+});
+
 test('integration modules remain unexported from the deployed function entrypoint', () => {
   const fs = require('node:fs');
   const entry = fs.readFileSync(require('node:path').join(__dirname, '../backend/functions-events/email-entrypoints.js'), 'utf8');
@@ -220,6 +270,36 @@ function webhookFixture() {
   }
   return { payload, run, statuses, optouts };
 }
+
+test('unresolved opt-outs persist a quarantine and pause queued sends; persistence errors are retryable', async () => {
+  const f=fixture();f.consent(phone);await f.service.addInvitees(context,[phone]);await f.service.queue(context);
+  const optOut=createOptOutHandler({db:f.db,delivery:f.service,phoneKeySecret:'test-only-key-123456789012345678901234',now:()=>10000});
+  await optOut({phone:null,userId:'synthetic-unresolved-identity',messageId:'wamid.stop'});
+  await f.service.deliver(f.jobId());assert.equal(f.calls.length,0);
+  assert.equal(f.jobs()[0][1].reason,'outbound-paused');
+  assert.equal(f.data.get('whatsappInvitationControl/outbound').paused,true);
+  assert.equal([...f.data.keys()].filter(k=>k.startsWith('whatsappInvitationOptOutReview/')).length,1);
+  await assert.rejects(optOut({phone:null,userId:null,messageId:null}));
+  const broken=createOptOutHandler({db:{runTransaction:async()=>{throw Error('unavailable');}},delivery:f.service,phoneKeySecret:'test-only-key-123456789012345678901234'});
+  await assert.rejects(broken({userId:'synthetic'}));
+});
+
+test('resolved STOP persists suppression even while outbound is paused', async () => {
+  const f=fixture();f.consent(phone);f.data.set('whatsappInvitationControl/outbound',{paused:true});
+  const optOut=createOptOutHandler({db:f.db,delivery:f.service,phoneKeySecret:'test-only-key-123456789012345678901234'});
+  await optOut({phone:phone.slice(1)});assert.equal(f.data.get('whatsappInvitationConsent/'+f.service.phoneKey(phone)).allowed,false);
+});
+
+test('malformed signed webhook collections and oversized bodies are rejected before callbacks', async () => {
+  const f=webhookFixture();
+  for(const payload of [null,{object:'whatsapp_business_account',entry:[null]},
+    {object:'whatsapp_business_account',entry:[{changes:[{value:{messages:{}}}]}]},
+    {object:'whatsapp_business_account',entry:[{changes:[{value:{messages:[null]}}]}]}]) {
+    assert.equal((await f.run(payload)).code,400);
+  }
+  assert.equal((await f.run({padding:'x'.repeat(1048576)})).code,413);
+  assert.equal(f.statuses.length,0);assert.equal(f.optouts.length,0);
+});
 
 test('webhook validates verification challenge and HMAC of raw bytes before processing', async () => {
   const f = webhookFixture();

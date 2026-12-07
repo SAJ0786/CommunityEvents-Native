@@ -15,10 +15,24 @@ function createMetaWebhook({ appSecret, verifyToken, phoneNumberId, messagingAcc
       return res.status(200).send(challenge);
     }
     if (req.method !== 'POST') return res.status(405).send('Method not allowed');
+    if (!Buffer.isBuffer(req.rawBody) || req.rawBody.length > 1048576) return res.status(413).send('Payload too large');
     if (!verifySignature(req.rawBody, req.get('x-hub-signature-256'), appSecret)) return res.status(403).send('Forbidden');
     let payload;
     try { payload = JSON.parse(req.rawBody.toString('utf8')); } catch { return res.status(400).send('Invalid JSON'); }
-    if (payload.object !== 'whatsapp_business_account' || !Array.isArray(payload.entry)) return res.status(400).send('Invalid payload');
+    if (payload?.object !== 'whatsapp_business_account' || !Array.isArray(payload.entry) || payload.entry.length > 100) return res.status(400).send('Invalid payload');
+    let count=0;
+    for(const entry of payload.entry) {
+      if(!entry || !Array.isArray(entry.changes) || entry.changes.length>100)return res.status(400).send('Invalid changes');
+      for(const change of entry.changes) {
+        if(!change || typeof change!=='object')return res.status(400).send('Invalid change');
+        for(const key of ['statuses','messages']) {
+          const items=change.value?.[key];
+          if(items!==undefined && (!Array.isArray(items)||items.length>100||items.some(item=>!item||typeof item!=='object')))return res.status(400).send('Invalid messages');
+          count+=items?.length||0;
+        }
+      }
+    }
+    if(count>1000)return res.status(413).send('Too many messages');
     try {
       for (const entry of payload.entry) {
         if (entry.id !== messagingAccountId) continue;

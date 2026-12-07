@@ -26,7 +26,7 @@ async function check(platform) {
     'expo-notifications': notifications, 'expo-intent-launcher': {}, 'expo-constants': {},
     '@react-native-firebase/functions': { httpsCallable: () => async () => ({ data: {} }) },
     '../firebase/firebase': { auth: {}, functions: {} }, '../theme': { colors: { purple: '#6f42c1' } },
-    './events': {}, './prayerTimes': prayer, '../registration/eventSchedule': registration, './diagnostics': { recordNonFatalError() {} } };
+    './events': {getEventTitle:event=>event.eventType,getEventSuburb:event=>event.address?.suburb}, './prayerTimes': prayer, '../registration/eventSchedule': registration, './diagnostics': { recordNonFatalError() {} } };
   function load() { const exports = {}; vm.runInNewContext(source, { exports, Date: Clock, require: name => { assert.ok(name in mocks, name); return mocks[name]; } }); return exports; }
   let api = load();
   await api.initializeDefaultPrayerReminders(location);
@@ -69,6 +69,17 @@ async function check(platform) {
   assert.equal([...scheduled.values()].some(item => item.content.data.kind === 'prayer-reminder'), false);
   await api.clearAccountDeviceAlerts();assert.equal(scheduled.size,0);
   assert.deepEqual(Array.from((await api.getAzaanAlarmSettings()).enabledKeys),[],'Explicit sign-out removes local alarm choices');
+  const event={id:'synthetic-event',eventType:'Workshop',eventDate:'2026-10-16',startTime:'18:00',address:{suburb:'Sydney'}};
+  permission='granted';
+  await api.scheduleEventReminder(event,60);assert.equal(scheduled.size,1);
+  const firstEventId=(await api.getEventReminder(event.id)).notificationId;
+  await api.scheduleEventReminder(event,30);assert.equal(scheduled.size,1);assert.ok(!scheduled.has(firstEventId));
+  const savedEvent=await api.getEventReminder(event.id);api=load();
+  assert.equal((await api.getEventReminder(event.id)).notificationId,savedEvent.notificationId,'Reminder survives service restart');
+  permission='denied';await assert.rejects(api.scheduleEventReminder(event,10),{code:'NOTIFICATION_PERMISSION_DENIED'});
+  assert.equal(scheduled.size,1,'Denied replacement preserves the prior scheduled reminder');
+  await api.cancelEventReminder(event.id);assert.equal(scheduled.size,0);assert.equal(await api.getEventReminder(event.id),null);
+  permission='granted';await api.scheduleEventReminder(event,60);await api.clearAccountDeviceAlerts();assert.equal(scheduled.size,0);
 }
 (async () => {
   const previous = process.env.TZ;

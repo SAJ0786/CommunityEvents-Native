@@ -101,6 +101,18 @@ test('transaction hook reads confidential store and saved list; only owner can a
   assert.equal(approved.ownerUid, 'host'); assert.equal(approved.hostName, 'Host');
 });
 
+for(const kind of ['ordinary','registration'])test(`${kind}: delivery consent must belong to the current verified phone owner and invitation binding`,async()=>{
+ const f=fixture(),context={kind,eventId:'one',phone,recipientUid:'guest'};
+ assert.equal(await f.service.authoriseRecipient(f.tx,context),true);
+ assert.equal(await f.service.authoriseRecipient(f.tx,{...context,phone:'+61499999999'}),false);
+ f.data.get('users/guest').isActive=false;
+ assert.equal(await f.service.authoriseRecipient(f.tx,context),false);f.data.get('users/guest').isActive=true;
+ const key=createHmac('sha256','test-only-key-do-not-use-in-production-12345').update(phone).digest('hex');
+ f.data.set(`${kind==='registration'?'registrationInvitees':'privateEventRecipients'}/${key}/events/one`,{boundUid:'previous-owner'});
+ assert.equal(await f.service.authoriseRecipient(f.tx,context),false);
+ f.impersonate();assert.equal(await f.service.authoriseRecipient(f.tx,context),false);
+});
+
 test('hook rejects mismatched auth UID, event identity and hidden access through an old link', async () => {
   const context = { actorUid: 'guest', kind: 'ordinary', eventId: 'one' };
   const f = fixture(); f.impersonate();

@@ -2,12 +2,15 @@
 
 const { createHmac, randomUUID } = require('node:crypto');
 const { InvitationError, normalisePhone, eventSuffix, safeId } = require('./meta-client');
-const TERMINAL = new Set(['accepted', 'sent', 'delivered', 'read', 'failed', 'sending', 'review-required', 'rejected']);
+const { hasCurrentConsent } = require('./consent');
+const { prepareBudget } = require('./budget');
+const TERMINAL = new Set(['accepted', 'sent', 'delivered', 'read', 'failed', 'sending', 'review-required', 'rejected', 'retired']);
 const RANK = { sending: 0, accepted: 1, sent: 2, failed: 3, delivered: 4, read: 5 };
 
 // Server-only service. Deliberately not exported as Firebase functions until
 // private event access and verified-recipient consent are integrated in both clients.
-function createInvitationDelivery({ db, client, authoriseEvent, enabled = () => false, phoneKeySecret, now = () => Date.now() }) {
+function createInvitationDelivery({ db, client, authoriseEvent, authoriseRecipient = async () => false, limits,
+  enabled = () => false, phoneKeySecret, now = () => Date.now() }) {
   if (typeof phoneKeySecret !== 'string' || phoneKeySecret.length < 32 || typeof authoriseEvent !== 'function') {
     throw new InvitationError('not-configured', 'Invitation authorisation is not configured.');
   }
@@ -33,9 +36,8 @@ function createInvitationDelivery({ db, client, authoriseEvent, enabled = () => 
     }
     return value;
   }
-  const allowed = consent => consent?.allowed === true && consent.scope === 'event-invitations'
-    && typeof consent.evidenceId === 'string' && Boolean(consent.evidenceId)
-    && !consent.revokedAt && Number.isFinite(consent.recordedAt) && consent.recordedAt <= now();
+  const allowed = async (tx, context, phone, consent) => hasCurrentConsent(consent, now())
+    && await authoriseRecipient(tx, { ...context, phone, recipientUid: consent.recordedByUid }) === true;
 
   async function addInvitees(context, numbers) {
     checkEnabled();
@@ -63,14 +65,15 @@ function createInvitationDelivery({ db, client, authoriseEvent, enabled = () => 
       for (const phone of phones) {
         const id = keyFor(`${context.kind}:${context.eventId}:${phone}`);
         const ref = jobRef(id);
-        reads.push({ id, ref, phone, previous: (await tx.get(ref)).data(), consent: (await tx.get(consentRef(phone))).data() });
+        const previous = (await tx.get(ref)).data(), consent = (await tx.get(consentRef(phone))).data();
+        reads.push({ id, ref, phone, previous, permitted: await allowed(tx, context, phone, consent) });
       }
       const result = { queued: 0, consentRequired: 0, alreadyAttempted: 0 };
       for (const item of reads) {
         // A request ID supplied by the caller cannot create another send. The
         // immutable event+phone key prevents double taps/concurrent retries.
         if (item.previous && TERMINAL.has(item.previous.state)) { result.alreadyAttempted++; continue; }
-        const state = allowed(item.consent) ? 'pending' : 'consent-required';
+        const state = item.permitted ? 'pending' : 'consent-required';
         result[state === 'pending' ? 'queued' : 'consentRequired']++;
         tx.set(item.ref, { kind: context.kind, eventId: context.eventId, ownerUid: context.actorUid,
           phone: item.phone, hostName: current.hostName.trim(), state, queuedAt: now() });
@@ -87,6 +90,10 @@ function createInvitationDelivery({ db, client, authoriseEvent, enabled = () => 
     const job = await db.runTransaction(async tx => {
       const value = (await tx.get(ref)).data();
       if (value?.state !== 'pending') return null;
+      const control = (await tx.get(db.collection('whatsappInvitationControl').doc('outbound'))).data();
+      if (control?.paused === true) {
+        tx.set(ref, { ...value, reason: 'outbound-paused', updatedAt: now() }); return null;
+      }
       try { await event(tx, { actorUid: value.ownerUid, kind: value.kind, eventId: value.eventId }); }
       catch (error) {
         if (!(error instanceof InvitationError)) throw error;
@@ -94,10 +101,17 @@ function createInvitationDelivery({ db, client, authoriseEvent, enabled = () => 
       }
       const list = (await tx.get(listRef(value.kind, value.eventId))).data();
       const consent = (await tx.get(consentRef(value.phone))).data();
-      if (!list?.phones?.includes(value.phone) || !allowed(consent)) {
+      if (!list?.phones?.includes(value.phone) || !await allowed(tx, value, value.phone, consent)) {
         tx.set(ref, { ...value, state: 'consent-required', reason: 'recipient-or-permission-changed', updatedAt: now() }); return null;
       }
-      tx.set(ref, { ...value, state: 'sending', attemptId, startedAt: now() });
+      let budget;
+      try { budget = await prepareBudget({ tx, db, keyFor, ownerUid: value.ownerUid, now: now(), limits }); }
+      catch (error) {
+        if (!(error instanceof InvitationError)) throw error;
+        tx.set(ref, { ...value, reason: error.code, updatedAt: now() }); return null;
+      }
+      budget.write();
+      tx.set(ref, { ...value, state: 'sending', reason: null, attemptId, startedAt: now(), budgetDay: budget.day, reservedMinor: budget.reservedMinor });
       return value;
     });
     if (!job) return { attempted: false };

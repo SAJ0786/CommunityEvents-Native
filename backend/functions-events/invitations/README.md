@@ -68,13 +68,19 @@ whatsappInvitationOutbox and whatsappInvitationConsent. Current rules deny
 unknown collections; retain direct-client denial when integrating. Any host
 status/list view must be a separately authorised callable, never a public
 collection read. The prepared handler returns at most 50 safe status rows to the
-current owner, excluding provider payloads and consent evidence. Ordinary-event retention/account closure cleanup is implemented; registration
-invitation-list retention and messaging evidence/outbox cleanup still need their
-release lifecycle policy completed before activation.
+current owner, excluding provider payloads and consent evidence. Ordinary-event
+retention/account closure cleanup is implemented. Prepared messaging cleanup
+redacts outbox personal data after 90 days or organiser closure, keeping only an
+immutable send-suppression tombstone. It removes consent for closed accounts and
+changed verified phones, preserves current-number opt-outs, and exposes stale
+sends for review. It does not delete Registration Only answers or their ACLs;
+those remain governed by the existing registration deletion workflow.
 
 Consent entries are server-authored evidence records with allowed=true,
-scope=event-invitations, recordedAt (epoch milliseconds), evidenceId and optional
-revokedAt. No client or host may self-certify another recipient's permission.
+scope=event-invitations, current noticeVersion, recordedByUid, recordedAt (epoch
+milliseconds), evidenceId and optional revokedAt. Delivery rechecks the current
+Admin Auth phone, active profile and invitation UID binding at queue and send
+time. No client or host may self-certify another recipient's permission.
 Implement the first-time nonmember permission workflow before activation. A
 general inbound greeting never grants consent. Verified STOP callbacks call
 revokeConsent(), suppressing future invitations across the Community Connect
@@ -86,8 +92,9 @@ The prepared preference handlers bind records to Admin Auth phoneNumber and the
 authenticated UID. They ignore caller-supplied phone numbers and require the
 current notice version. Registration must use enforceAppCheck:true; the context
 guard in the factory is additional validation, not a substitute for middleware
-verification. Phone changes, number recycling and account deletion still need
-explicit consent/identity lifecycle handling before activation.
+verification. Phone changes, number recycling and account deletion are checked
+again before delivery. An unresolved opt-out is persisted for operator resolution
+and pauses all outbound delivery; database failure returns a retryable response.
 
 ## Delivery semantics
 
@@ -98,15 +105,35 @@ safe blanket retry after an ambiguous external send, so these jobs never
 automatically requeue. Provider callbacks correlate using biz_opaque_callback_data,
 the provider message ID and the recipient number. Repeated/out-of-order updates
 cannot regress a delivered/read status. A crash after provider acceptance can
-leave sending; a future scheduled reconciler must call markStale on stale jobs
+leave sending; the prepared messaging cleanup marks these stale jobs
 to make that uncertainty visible. Signed callbacks can subsequently resolve it.
 
 Bind onStatus to applyStatus and onOptOut to persisted suppression. Webhook
 handlers must receive Firebase's original rawBody, not JSON reserialization.
 Keep webhook endpoints active when outbound sending is paused so late delivery
-updates and opt-outs still persist. Add payload bounds, queue monitoring,
-per-host/global spending limits, abuse limits and an explicit safe-retry flow
-for confirmed rejections during the deployment integration.
+updates and opt-outs still persist. Signed payloads have byte/item bounds.
+Rejected and uncertain sends are never automatically retried.
+
+## Spending and activation configuration
+
+Delivery fails closed without explicit server-only AUD limits:
+maxGlobalMessagesPerDay, maxHostMessagesPerDay, maxGlobalMinorPerDay,
+maxHostMinorPerDay and reservationMinorPerMessage. No live budget or Meta price
+is assumed. Use conservative per-attempt reservations that cover the actual
+approved template's current cost; these are guardrail counters, not billing or
+reconciled invoices. Global/organiser reservations and send claims share one
+Firestore transaction. All attempts, including uncertain/failed outcomes, keep
+their reservation. Counters reset on UTC calendar days. Limits and cost ceilings
+must be chosen by the owner before activation. Monetary limits do not guarantee
+a provider invoice cap if the configured cost ceiling is insufficient.
+
+Wire authoriseRecipient: access.authoriseRecipient, verified webhook onStatus:
+delivery.applyStatus, and onOptOut: createOptOutHandler(...). Register the bounded
+createMessagingCleanup scheduler and alert on review-required jobs, unresolved
+opt-outs and budget blocks. These factories remain unregistered: no live worker,
+webhook, secret or new collection access has been activated by these source tests.
+Use backend/firebase.private-emulator.json for the private-event rules scenario;
+the registration-emulator deny-all fixture is not an authenticated rules test.
 
 All account IDs and template/language/API version values come from server
 configuration. Access token, Meta App Secret, webhook verify token and phone

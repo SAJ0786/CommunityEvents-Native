@@ -3,6 +3,10 @@ const assert=require('node:assert/strict');
 const {createRequire}=require('node:module');
 const path=require('node:path');
 const {createPrivateEventHandlers}=require('../backend/functions-events/invitations/private-events');
+const {createPrivateEventAccess}=require('../backend/functions-events/invitations/access-policy');
+const {createInvitationDelivery}=require('../backend/functions-events/invitations/delivery');
+const {CONSENT_VERSION}=require('../backend/functions-events/invitations/consent');
+const {createHmac}=require('node:crypto');
 const projectId='demo-registration-20261012';
 if(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8398'||process.env.GCLOUD_PROJECT!==projectId)throw Error('Only the isolated demo emulator is allowed.');
 const dependency=createRequire(path.join(__dirname,'../backend/functions-lifecycle/package.json'));
@@ -30,9 +34,25 @@ async function run(){
  }
  const forged=await fetch(endpoint+'events/forged-private',{method:'PATCH',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({fields:{createdByUserId:{stringValue:'privateHost'},visibility:{stringValue:'invitation-only'}}})});
  assert.equal(forged.status,403,'Clients cannot put private records in the public collection');
+ const secret='emulator-only-private-key-1234567890123456789';
+ const access=createPrivateEventAccess({db,getAuthUser:async uid=>({uid,phoneNumber:phoneFor(uid)}),phoneKeySecret:secret});
+ let sendCount=0;
+ const service=createInvitationDelivery({db,phoneKeySecret:secret,authoriseEvent:access.authoriseEvent,authoriseRecipient:access.authoriseRecipient,enabled:()=>true,
+  limits:{currency:'AUD',maxGlobalMessagesPerDay:1,maxHostMessagesPerDay:1,maxGlobalMinorPerDay:100,maxHostMinorPerDay:100,reservationMinorPerMessage:100},
+  client:{send:async()=>{sendCount++;return {state:'accepted',messageId:'wamid.synthetic'};}}});
+ const existing=(await db.collection('invitationOnlyEvents').doc('ordinary:'+saved.eventId).get()).data();
+ const secondId='synthetic-budget-second';await db.collection('invitationOnlyEvents').doc('ordinary:'+secondId).set({...existing,eventId:secondId});
+ await service.addInvitees({actorUid:'privateHost',kind:'ordinary',eventId:secondId},[phoneFor('privateGuest')]);
+ await db.collection('whatsappInvitationConsent').doc(service.phoneKey(phoneFor('privateGuest'))).set({allowed:true,scope:'event-invitations',noticeVersion:CONSENT_VERSION,
+  recordedByUid:'privateGuest',recordedAt:1,evidenceId:'synthetic-opt-in'});
+ for(const eventId of [saved.eventId,secondId])await service.queue({actorUid:'privateHost',kind:'ordinary',eventId});
+ const jobIds=[saved.eventId,secondId].map(eventId=>createHmac('sha256',secret).update(`ordinary:${eventId}:${phoneFor('privateGuest')}`).digest('hex'));
+ await Promise.all(jobIds.map(id=>service.deliver(id)));assert.equal(sendCount,1,'Real concurrent Firestore workers must share the atomic budget');
+ const counters=await db.collection('whatsappInvitationBudgets').get();assert.equal(counters.size,2);
+ for(const row of counters.docs){assert.equal(row.data().messages,1);assert.equal(row.data().reservedMinor,100);}
  await handlers.changePrivateEvent(request('privateHost',{eventId:saved.eventId,expectedRevision:1,action:'hide'}));
  for(const uid of ['privateGuest','privateAdmin'])await assert.rejects(handlers.getPrivateEvent(request(uid,{eventId:saved.eventId})),{code:'unavailable'});
  const minimal=(await handlers.listPrivateEvents(request('privateAdmin',{scope:'management'}))).events.find(row=>row.id===saved.eventId);assert.ok(minimal.moderationOnly);assert.equal(minimal.address,undefined);
- console.log('PASS isolated Firestore emulator: authenticated direct-read denial, public-write denial, private link access, real concurrent attendance transactions and hidden admin projection. No production data or messaging.');
+ console.log('PASS isolated Firestore emulator: authenticated direct-read denial, public-write denial, private link access, concurrent attendance, atomic concurrent message/spend limits and hidden admin projection. Provider is a stub; no production data or messaging.');
 }
 run().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>app.delete());
