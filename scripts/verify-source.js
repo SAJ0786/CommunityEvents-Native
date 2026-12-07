@@ -116,7 +116,7 @@ if (/from\s+['"]react-native['"]/.test(moduleExperienceSource)) {
 if (!moduleExperienceSource.includes("productTitle: 'Events'") || !moduleExperienceSource.includes("productTitle: 'Business Directory'")) {
   throw new Error('Module-specific product titles are missing from the shared experience configuration.');
 }
-if (!legalSource.includes("SUPPORT_EMAIL = 'support@siza.info'") || !legalSource.includes("SIZA_WEBSITE_URL = 'https://siza.info'")) {
+if (!legalSource.includes("SUPPORT_EMAIL = 'support@siza.info'") || !legalSource.includes("SIZA_WEBSITE_URL = 'https://siza.com.au'")) {
   throw new Error('Shared legal/contact configuration is missing the production SIZA support details.');
 }
 const appVersionSource = fs.readFileSync(path.join(projectRoot, 'src', 'services', 'appVersion.js'), 'utf8');

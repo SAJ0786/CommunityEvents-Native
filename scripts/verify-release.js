@@ -205,13 +205,13 @@ if (!legalConfig.includes("LEGAL_DOCUMENT_VERSION = '2026-09-08-community-connec
   throw new Error('The in-app legal acceptance version or SIZA support address is not the published launch version.');
 }
 for (const requiredUrl of [
-  'https://siza.info/privacy.html?source=native',
-  'https://siza.info/terms.html?source=native',
-  'https://siza.info/support.html?source=native',
-  'https://siza.info/delete-account.html?source=native',
-  'https://siza.info/docs/user-guide.html?source=native',
+  'https://siza.com.au/privacy.html?source=native',
+  'https://siza.com.au/terms.html?source=native',
+  'https://siza.com.au/support.html?source=native',
+  'https://siza.com.au/delete-account.html?source=native',
+  'https://siza.com.au/docs/user-guide.html?source=native',
 ]) {
-  if (!legalConfig.includes(requiredUrl)) throw new Error(`Missing canonical SIZA.info documentation URL: ${requiredUrl}`);
+  if (!legalConfig.includes(requiredUrl)) throw new Error(`Missing canonical siza.com.au documentation URL: ${requiredUrl}`);
 }
 if (legalConfig.includes('communityevents.siza.info')) {
   throw new Error('Legal and support links must use SIZA.info, not the product subdomain.');
@@ -230,4 +230,4 @@ const colorType = png[25];
 if (width !== 1024 || height !== 1024) throw new Error(`Store icon must be 1024x1024, found ${width}x${height}.`);
 if (colorType === 4 || colorType === 6) throw new Error('Store icon contains an alpha channel; iOS icons must be opaque.');
 
-console.log('Release configuration check passed: v2.1.2/build baseline 63, registration-only tester profiles, existing store identities, production Firebase/App Check settings, canonical SIZA.info legal links, API 36, device-tested maps dependency, stable Android RootEncoder streaming, native iOS sample-buffer PiP with user-owned RTMP lifecycle, static iOS frameworks with Firebase CocoaPods, api.video/HaishinKit Xcode 26 compatibility fixes, pinned Xcode 27.0/iOS 27 SDK image, and opaque 1024px icon verified.');
+console.log('Release configuration check passed: v2.1.2/build baseline 63, registration-only tester profiles, existing store identities, production Firebase/App Check settings, canonical siza.com.au legal links, API 36, device-tested maps dependency, stable Android RootEncoder streaming, native iOS sample-buffer PiP with user-owned RTMP lifecycle, static iOS frameworks with Firebase CocoaPods, api.video/HaishinKit Xcode 26 compatibility fixes, pinned Xcode 27.0/iOS 27 SDK image, and opaque 1024px icon verified.');
