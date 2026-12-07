@@ -251,3 +251,18 @@ test('webhook asks Meta to retry if persistence fails', async () => {
   await handler({ method: 'POST', rawBody, get: () => signature }, res);
   assert.equal(res.code, 503);
 });
+
+test('invitation approval draft follows Meta variable placement and the sender component contract', () => {
+  const template = require('../backend/functions-events/invitations/template.example.json');
+  const body = template.components.find(component => component.type === 'BODY');
+  const buttons = template.components.find(component => component.type === 'BUTTONS').buttons;
+  assert.equal(template.name, 'community_event_invitation');
+  assert.equal(template.category, 'MARKETING');
+  assert.deepEqual(body.text.match(/\{\{[0-9]+\}\}/g), ['{{1}}']);
+  assert.ok(!/^\s*\{\{/.test(body.text), 'Meta rejects a leading body parameter');
+  assert.ok(!/\}\}\s*$/.test(body.text), 'Meta rejects a trailing body parameter');
+  assert.equal(body.example.body_text[0].length, 1);
+  assert.equal(buttons.length, 1); assert.equal(buttons[0].type, 'URL');
+  assert.equal(buttons[0].url, 'https://communityconnect.siza.info/?{{1}}');
+  assert.equal(new URL(buttons[0].example[0]).searchParams.get('event'), 'example_event_id');
+});

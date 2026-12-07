@@ -1,5 +1,16 @@
 # WhatsApp event invitations — Meta setup and implementation record
 
+Latest account update, 7 December 2026: the owner completed production setup and
+confirmed receiving a WhatsApp message from the real business sender
++61 466 569 225. The dashboard shows Phone Number Registered, Payment Added and
+Business Verification Complete. The approved invitation template is Not created.
+Real sender Phone Number ID/Messaging Account ID, exact template approval,
+webhook/opt-out acceptance and secure server credentials remain to be confirmed.
+Successful real-sender delivery does not establish that the older test messaging
+account lock was resolved or that phone-app coexistence remains enabled.
+The review recordings can now be prepared from a successful API send/receipt
+and template creation. Automated invitations in Community Connect remain off.
+
 Current continuation: see [Invitation-only events and SDK 27 release record](PRIVATE_EVENTS_AND_SDK27_2026_12_07.md).
 Business verification is now approved. Native/web private-event code and SDK 27
 cloud validation builds have progressed; API sender coexistence/Tech Provider
@@ -108,7 +119,7 @@ Proposed category: MARKETING (do not assume a new event invitation is utility).
 
 Body:
 
-> {{1}} has invited you to an event through Community Connect Australia. Open your invitation to view the details and respond.
+> You have an event invitation from {{1}} through Community Connect Australia. Open your invitation to view the details and respond.
 
 Example body variable: Example Host.
 Footer: Reply STOP to stop invitations.
@@ -154,3 +165,12 @@ do not approve a button that bypasses the event card or invites arbitrary URLs.
 - https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/overview
 - https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint
 - https://whatsappbusiness.com/policy/
+
+Production identifier follow-up: the owner confirmed Phone Number ID
+1531507963372981 for +61 466 569 225. The current production Messaging Account ID
+was not displayed in that setup view. Earlier Business Settings showed
+1651750789979218 for Community Connect Australia; that remains an unverified
+candidate until its association with this production phone is checked. Never
+reuse test sender 1463439980189505 / test Messaging Account 1829848654829667 for
+the real sender configuration. No access token has been requested or stored in
+this documentation.

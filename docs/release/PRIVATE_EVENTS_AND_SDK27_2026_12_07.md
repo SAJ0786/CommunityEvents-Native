@@ -125,3 +125,26 @@ Local work is saved. Git command-line credentials are unavailable. The connected
 GitHub account returned 403, 'Your account was suspended', for both approved
 repositories. No successful push or remote SHA verification is claimed. Do not
 use the former-deployer remote as a workaround.
+
+## Follow-up: real WhatsApp sender delivery confirmed
+
+On 7 December the owner completed production setup and confirmed receiving a
+message from +61 466 569 225. The supplied dashboard shows registered phone,
+added payment and complete business verification; the approved template remains
+Not created. This confirms real-sender delivery for the tested Meta API flow.
+It does not yet establish Community Connect in-app delivery, app-review approval,
+webhook/opt-out acceptance or continued phone-app coexistence. Production asset
+IDs must be confirmed before configuring the sender; do not reuse the old
++1 555 test sender IDs. The template draft now begins with fixed wording to
+satisfy Meta's leading/trailing parameter rule, retaining one host body parameter
+and one dynamic URL button. No cloud deployment or live send was performed by
+this source change.
+
+Production identifier follow-up: the owner confirmed Phone Number ID
+1531507963372981 for +61 466 569 225. The current production Messaging Account ID
+was not displayed in that setup view. Earlier Business Settings showed
+1651750789979218 for Community Connect Australia; that remains an unverified
+candidate until its association with this production phone is checked. Never
+reuse test sender 1463439980189505 / test Messaging Account 1829848654829667 for
+the real sender configuration. No access token has been requested or stored in
+this documentation.

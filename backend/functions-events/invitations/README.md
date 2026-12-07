@@ -7,8 +7,11 @@ exports are source changes only: they have not been deployed or activated.
 
 Meta transport, send handlers, delivery workers and webhook factories remain
 unregistered and disabled. Creating an invitation list sends no messages.
-Business verification is now approved; the real sender's coexistence/API
-connection and Tech Provider/App Review remain unconfirmed or incomplete.
+Business verification is approved. The owner confirmed successful real-sender
+API delivery from +61 466 569 225 on 7 December, with production Phone Number ID
+1531507963372981. Messaging Account ID association, coexistence, exact template
+approval and webhook/opt-out acceptance remain to be confirmed. Tech Provider
+App Review is separate from this successful own-sender API test.
 
 - private-events.js: confidential ordinary event CRUD, verified member/phone ACL,
   UID-bound mobile indexes, owner-only changes, attendance and 50-number limit.
