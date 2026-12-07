@@ -13,7 +13,7 @@ const emailBrand = module => module === 'events' ? 'Community Connect | Events'
 function renderEmail({ module, title, bodyHtml, bodyText }) {
   bodyHtml = String(bodyHtml || ''); bodyText = String(bodyText || '');
   const brand = emailBrand(module);
-  const downloadUrl = 'https://download.communityconnect.siza.info';
+  const downloadUrl = 'https://communityconnect.siza.com.au/download';
   if (!bodyHtml.includes('data-app-button')) {
     bodyHtml += `<p><a data-app-button href="${downloadUrl}" style="display:inline-block;background:#138477;color:#ffffff;border-radius:8px;padding:12px 20px;font-size:16px;font-weight:600;text-decoration:none">Explore Community Connect</a></p>`;
     bodyText += `\n\nExplore Community Connect: ${downloadUrl}`;

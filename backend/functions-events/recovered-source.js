@@ -703,7 +703,7 @@ async function sendPrivateStreamLinkToHost({
   return { sent: false, queued: true, to };
 }
 
-const PROGRAMS_UPDATE_IMAGE_URL = "https://communityevents.siza.info/images/programs-update-header.jpg";
+const PROGRAMS_UPDATE_IMAGE_URL = "https://communityconnect.siza.com.au/images/programs-update-header.jpg";
 const EMAIL_ICON_CALENDAR = String.fromCodePoint(0x1F4C5);
 const EMAIL_ICON_MOON = String.fromCodePoint(0x1F319);
 const EMAIL_ICON_KEY = String.fromCodePoint(0x1F511);
@@ -713,7 +713,7 @@ const EMAIL_ICON_USER = String.fromCodePoint(0x1F464);
 const EMAIL_ICON_LIVE = String.fromCodePoint(0x1F534);
 const DEEP_STORIES_INDEX_URL = process.env.DEEP_STORIES_INDEX_URL || "";
 const DEEP_STORIES_INDEX_PATH = path.join(__dirname, "assets", "deep-stories-story-index.html");
-const DEEP_STORIES_REPORT_URL = "https://communityevents.siza.info/report-ai-content.html";
+const DEEP_STORIES_REPORT_URL = "https://communityconnect.siza.com.au/report-ai-content.html";
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -2842,8 +2842,8 @@ exports.adminUnbanUser = onCall(
 );
 
 // â”€â”€â”€ EMAIL HELPERS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-const APP_URL = 'https://communityevents.siza.info';
-const APP_DOWNLOAD_URL = 'https://download.communityconnect.siza.info';
+const APP_URL = 'https://communityconnect.siza.com.au';
+const APP_DOWNLOAD_URL = 'https://communityconnect.siza.com.au/download';
 
 exports.submitAiContentReport = onRequest(
   { region: REGION, cors: true },
@@ -3147,7 +3147,7 @@ exports.unsubscribeEmail = onRequest(
     <div style="font-size:44px">ðŸ”•</div>
     <h1>Unsubscribe from Reminders</h1>
     <p>This link has expired. To unsubscribe, please open the app and turn off reminders in your Profile, or email us and we'll remove you manually.</p>
-    <a class="btn btn-teal" href="https://communityevents.siza.info">Open App â†’ Profile â†’ Settings</a>
+    <a class="btn btn-teal" href="https://communityconnect.siza.com.au">Open App â†’ Profile â†’ Settings</a>
     <a class="btn btn-grey" href="mailto:communityeventssydney@gmail.com?subject=Unsubscribe%20Request">Email Us to Unsubscribe</a>
   </div>
 </body>
@@ -3186,7 +3186,7 @@ exports.unsubscribeEmail = onRequest(
     <h1>Unsubscribe from Reminders</h1>
     <p>You will no longer receive event reminder emails from Community Events Australia. You can re-enable reminders anytime from your profile in the app.</p>
     <a class="btn btn-red" href="?uid=${uid}&confirm=1">Yes, Unsubscribe Me</a>
-    <a class="btn btn-grey" href="https://communityevents.siza.info">â† Back to App</a>
+    <a class="btn btn-grey" href="https://communityconnect.siza.com.au">â† Back to App</a>
   </div>
 </body>
 </html>`);
@@ -3236,7 +3236,7 @@ exports.unsubscribeEmail = onRequest(
     <div style="font-size:48px">âœ…</div>
     <h1>You've been unsubscribed</h1>
     <p>You will no longer receive reminder emails. You can re-enable reminders anytime from your Profile in the app.</p>
-    <a href="https://communityevents.siza.info">â† Back to App</a>
+    <a href="https://communityconnect.siza.com.au">â† Back to App</a>
   </div>
 </body>
 </html>`);
@@ -3609,14 +3609,14 @@ exports.youtubeOAuthCallback = onRequest(
 
       res.send(`
         <html>
-        <head><meta http-equiv="refresh" content="3;url=https://communityevents.siza.info"></head>
+        <head><meta http-equiv="refresh" content="3;url=https://communityconnect.siza.com.au"></head>
         <body style="font-family:sans-serif;text-align:center;padding:40px;background:#f8f9fa">
           <div style="max-width:400px;margin:0 auto;background:white;padding:40px;border-radius:20px;box-shadow:0 4px 20px rgba(0,0,0,0.1)">
             <div style="font-size:60px;margin-bottom:16px">âœ…</div>
             <h2 style="color:#27ae60;margin:0 0 12px">YouTube Connected!</h2>
             <p style="color:#666;margin:0 0 24px">Community Events is now connected to your YouTube channel.</p>
             <p style="color:#666;margin:0 0 24px">Redirecting you back to the app in 3 secondsâ€¦</p>
-            <a href="https://communityevents.siza.info" style="background:#27ae60;color:white;border:none;border-radius:10px;padding:12px 28px;font-size:15px;font-weight:900;cursor:pointer;text-decoration:none;display:inline-block">
+            <a href="https://communityconnect.siza.com.au" style="background:#27ae60;color:white;border:none;border-radius:10px;padding:12px 28px;font-size:15px;font-weight:900;cursor:pointer;text-decoration:none;display:inline-block">
               Return to App Now
             </a>
           </div>

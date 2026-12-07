@@ -1,3 +1,8 @@
+> URL targets selected on 7 December 2026: app **https://communityconnect.siza.com.au**;
+> SIZA Apps website and policy pages **https://siza.com.au**; support **support@siza.info**.
+> Source updates are prepared; publication and native app-link acceptance remain
+> release steps. See `docs/release/SIZA_DOMAIN_MIGRATION_2026_12_07.md`.
+
 ﻿# Community Events Australia Native
 
 React Native + Expo client for Community Connect Australia, including the Community Events Australia and Community Businesses Australia modules.

@@ -38,6 +38,7 @@
         "NSMicrophoneUsageDescription": "Allow Community Connect Australia to use your microphone when you choose to live stream an event."
       },
       "associatedDomains": [
+        "applinks:communityconnect.siza.com.au",
         "applinks:communityconnect.siza.info",
         "applinks:communityevents.siza.info"
       ]
@@ -63,6 +64,16 @@
           "action": "VIEW",
           "autoVerify": true,
           "data": [
+            {
+              "scheme": "https",
+              "host": "communityconnect.siza.com.au",
+              "path": "/"
+            },
+            {
+              "scheme": "https",
+              "host": "communityconnect.siza.com.au",
+              "path": "/app"
+            },
             {
               "scheme": "https",
               "host": "communityconnect.siza.info",

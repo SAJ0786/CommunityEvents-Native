@@ -1,3 +1,8 @@
+> Current URL target (7 December): https://communityconnect.siza.com.au.
+> The template approval example now uses this domain. An already submitted or
+> approved Meta template is not changed by editing this file; verify its actual
+> button URL and obtain approval before sending with the new domain.
+
 # Meta invitation integration — prepared, not activated
 
 The user selected direct Meta WhatsApp API on 6 December 2026. On 7 December,

@@ -129,7 +129,7 @@ if (!appSource.includes("from './src/services/appVersion'") ||
 if (!externalLinkSource.includes("Platform.OS === 'web'") || !externalLinkSource.includes("window.open(url, '_blank'")) {
   throw new Error('PWA external policy links must open in a separate browser tab.');
 }
-const appDownloadDomain = 'https://download.communityconnect.siza.info';
+const appDownloadDomain = 'https://communityconnect.siza.com.au/download';
 for (const [source, label] of [[storeLinksSource, 'native app share link'], [recoveredEventsSource, 'native events email link']]) {
   if (!source.includes(appDownloadDomain)) {
     throw new Error(`The ${label} must use ${appDownloadDomain}.`);

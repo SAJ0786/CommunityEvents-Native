@@ -45,7 +45,7 @@ function messageFor(promotion, business, city, audience = 'local') {
     `Starts: ${promotion.startDate}\nEnds: ${promotion.endDate}`,
     clean(promotion.fullDetails).slice(0, 4000),
     'An upcoming offer may not be available until its start date. Check the business listing for details and conditions.',
-    'Open Community Connect Australia → Business Directory → Promotions. Download/open the app: https://download.communityconnect.siza.info',
+    'Open Community Connect Australia → Business Directory → Promotions. Download/open the app: https://communityconnect.siza.com.au/download',
     'This approved national community promotion announcement is sent under the Community Connect notification policy. Contact support@siza.info for assistance.',
   ].filter(Boolean).join('\n\n') };
 }

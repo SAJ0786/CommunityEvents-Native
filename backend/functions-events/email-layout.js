@@ -14,7 +14,7 @@ function textAlternative(html) {
 }
 
 // Fixed destinations only: notification data cannot inject a button URL.
-const APP_DESTINATIONS = Object.freeze([['Explore Community Connect', 'https://download.communityconnect.siza.info']]);
+const APP_DESTINATIONS = Object.freeze([['Explore Community Connect', 'https://communityconnect.siza.com.au/download']]);
 function welcomeEmailBody(name) {
   return `Welcome ${String(name || '').trim()} to Community Connect Australia.\nDiscover local community events and connect with trusted businesses.\nFind what’s on near you, register and stay connected.\nExplore the app by clicking the button below.`;
 }

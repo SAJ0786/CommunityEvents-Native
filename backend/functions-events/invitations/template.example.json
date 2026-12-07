@@ -25,9 +25,9 @@
         {
           "type": "URL",
           "text": "View invitation",
-          "url": "https://communityconnect.siza.info/?{{1}}",
+          "url": "https://communityconnect.siza.com.au/?{{1}}",
           "example": [
-            "https://communityconnect.siza.info/?event=example_event_id"
+            "https://communityconnect.siza.com.au/?event=example_event_id"
           ]
         }
       ]

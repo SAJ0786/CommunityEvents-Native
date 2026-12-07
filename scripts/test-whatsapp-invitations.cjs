@@ -263,6 +263,6 @@ test('invitation approval draft follows Meta variable placement and the sender c
   assert.ok(!/\}\}\s*$/.test(body.text), 'Meta rejects a trailing body parameter');
   assert.equal(body.example.body_text[0].length, 1);
   assert.equal(buttons.length, 1); assert.equal(buttons[0].type, 'URL');
-  assert.equal(buttons[0].url, 'https://communityconnect.siza.info/?{{1}}');
+  assert.equal(buttons[0].url, 'https://communityconnect.siza.com.au/?{{1}}');
   assert.equal(new URL(buttons[0].example[0]).searchParams.get('event'), 'example_event_id');
 });

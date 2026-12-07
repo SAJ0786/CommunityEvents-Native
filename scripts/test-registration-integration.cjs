@@ -178,6 +178,9 @@ function detailsFixture(detail, isGuest = false, options = {}) {
     plugins: [require.resolve('@babel/plugin-transform-react-jsx'), require.resolve('@babel/plugin-transform-modules-commonjs')],
   }).code;
   vm.runInNewContext(code, { exports, require: name => {
+    // Invitation features are disabled in this public-registration fixture.
+    if (name === '../invitations/client') return { PRIVATE_EVENTS_ENABLED: false };
+    if (['../invitations/InviteePicker', '../invitations/RegistrationInvitationPanel'].includes(name)) return { __esModule: true, default: 'InvitationControl' };
     if ((name.endsWith('/OptimizedImage') || name.endsWith('/EventAttendance'))) return { __esModule:true, default:'Image' };
     if (name === '../utils/hijriEventDate') return load(path.join(root, 'src/utils/hijriEventDate.js'));
     if (!(name in mocks)) throw new Error(`Unexpected component dependency ${name}`);
@@ -302,6 +305,9 @@ test('My Events preserves attendee history without exposing host edit/delete con
     plugins: [require.resolve('@babel/plugin-transform-react-jsx'), require.resolve('@babel/plugin-transform-modules-commonjs')],
   }).code;
   vm.runInNewContext(code, { exports, require: name => {
+    // Invitation features are disabled in this public-registration fixture.
+    if (name === '../invitations/client') return { PRIVATE_EVENTS_ENABLED: false };
+    if (['../invitations/InviteePicker', '../invitations/RegistrationInvitationPanel'].includes(name)) return { __esModule: true, default: 'InvitationControl' };
     if ((name.endsWith('/OptimizedImage') || name.endsWith('/EventAttendance'))) return { __esModule:true, default:'Image' };
     if (name === '../utils/hijriEventDate') return load(path.join(root, 'src/utils/hijriEventDate.js'));
     if (!(name in mocks)) throw new Error(`Unexpected My Events dependency ${name}`);
@@ -538,6 +544,9 @@ function componentFixture(file, mocks, props) {
     configFile: false, babelrc: false, plugins: ['@babel/plugin-transform-react-jsx', '@babel/plugin-transform-modules-commonjs'],
   }).code;
   vm.runInNewContext(code, { exports, require: name => {
+    // Invitation features are disabled in this public-registration fixture.
+    if (name === '../invitations/client') return { PRIVATE_EVENTS_ENABLED: false };
+    if (['../invitations/InviteePicker', '../invitations/RegistrationInvitationPanel'].includes(name)) return { __esModule: true, default: 'InvitationControl' };
     if ((name.endsWith('/OptimizedImage') || name.endsWith('/EventAttendance'))) return { __esModule:true, default:'Image' };
     if (name === '../utils/hijriEventDate') return load(path.join(root, 'src/utils/hijriEventDate.js'));
     if (name === 'react') return react;
@@ -1085,7 +1094,7 @@ test('individual share text includes public event-card links; bulk share stays s
  const event={id:'one',eventType:'Workshop',registrationOnly:true,address:{fullAddress:'SECRET ADDRESS',suburb:'Parramatta'},hostPhone:'SECRET PHONE'};
  const text=share.buildEventShareMessage(event,{isGuest:false,user:{uid:'owner'},profile:{role:'superAdmin'}});
  assert.match(text,/_Shared via Community Connect Australia_/);assert.doesNotMatch(text,/Shared via Community Events/);
- assert.match(text,/https:\/\/communityconnect.siza.info\/\?registration=one/);
+ assert.match(text,/https:\/\/communityconnect\.siza\.com\.au\/\?registration=one/);
  assert.doesNotMatch(text,/SECRET ADDRESS|SECRET PHONE/);
  assert.match(share.buildEventShareMessage({...event,registrationOnly:false}),/\?event=one/);
  const bulk=fs.readFileSync(path.join(root,'src/components/BulkShareScreen.js'),'utf8');

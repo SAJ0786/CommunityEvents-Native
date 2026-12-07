@@ -1,3 +1,4 @@
+import { canonicalCalendarFeed } from '../utils/calendarUrls';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { httpsCallable } from '@react-native-firebase/functions';
 import { auth, functions } from '../firebase/firebase';
@@ -7,7 +8,7 @@ import * as Clipboard from 'expo-clipboard';
 import { getEventTitle } from './events';
 import { registrationSchedule } from '../registration/eventSchedule';
 
-const APP_DOMAIN = 'https://communityevents.siza.info';
+const APP_DOMAIN = 'https://communityconnect.siza.com.au';
 
 export function buildFeedUrl(secret) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(secret || '')) throw new Error('Create your secure calendar link first.');
@@ -18,11 +19,12 @@ export async function getCalendarFeed(uid) {
   const key = `@community-connect/secure-calendar/${uid}`;
   const cached = await AsyncStorage.getItem(key);
   if (auth.currentUser?.uid !== uid) throw new Error('Your sign-in changed.');
-  if (/^https:\/\/communityevents\.siza\.info\/cal\?s=[A-Za-z0-9_-]{43}$/.test(cached || '')) return cached;
+  const cachedUrl = canonicalCalendarFeed(cached);
+  if (cachedUrl) return cachedUrl;
   const result = await httpsCallable(functions, 'createCalendarSubscription')({});
   if (auth.currentUser?.uid !== uid) throw new Error('Your sign-in changed.');
-  const url = result.data?.url;
-  if (!/^https:\/\/communityevents\.siza\.info\/cal\?s=[A-Za-z0-9_-]{43}$/.test(url || '')) throw new Error('Your secure calendar link could not be created.');
+  const url = canonicalCalendarFeed(result.data?.url);
+  if (!url) throw new Error('Your secure calendar link could not be created.');
   await AsyncStorage.setItem(key, url);return url;
 }
 
