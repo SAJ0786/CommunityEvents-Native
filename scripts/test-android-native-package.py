@@ -11,12 +11,12 @@ MANIFEST = '<manifest xmlns:android="http://schemas.android.com/apk/res/android"
 
 
 class NativePackageAuditTests(unittest.TestCase):
-    def inspect(self, *, missing=None, wrong_abi=None, uncompressed=False, manifest=MANIFEST):
+    def inspect(self, *, missing=None, wrong_abi=None, uncompressed=False, manifest=MANIFEST, hermes_library="libhermes.so", omit_default=False):
         with tempfile.TemporaryDirectory() as directory:
             bundle = Path(directory) / "fixture.aab"
             with zipfile.ZipFile(bundle, "w") as archive:
                 for abi, (elf_class, machine) in audit.ARCHITECTURES.items():
-                    for library in audit.LIBRARIES:
+                    for library in ("libreactnative.so", hermes_library, "libc++_shared.so"):
                         name = f"base/lib/{abi}/{library}"
                         if name == missing:
                             continue
@@ -26,10 +26,15 @@ class NativePackageAuditTests(unittest.TestCase):
                         header[18:20] = (3 if name == wrong_abi else machine).to_bytes(2, "little")
                         archive.writestr(name, header)
             config = {"optimizations": {"uncompressNativeLibraries": {"enabled": uncompressed}}}
-            return audit.inspect_bundle(bundle, config, manifest)
+            if omit_default:
+                config["optimizations"]["uncompressNativeLibraries"].pop("enabled")
+            return audit.inspect_bundle(bundle, config, manifest, hermes_library)
 
     def test_complete_extracted_package_passes(self):
         self.assertEqual(self.inspect(), [])
+
+    def test_proto3_omitted_false_and_hermes_v1_package_pass(self):
+        self.assertEqual(self.inspect(hermes_library="libhermesvm.so", omit_default=True), [])
 
     def test_old_direct_apk_packaging_is_rejected(self):
         self.assertTrue(any("uncompressNativeLibraries" in error for error in self.inspect(uncompressed=True)))

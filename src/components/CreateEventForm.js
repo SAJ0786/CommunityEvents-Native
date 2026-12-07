@@ -46,6 +46,7 @@ import CompactSelect from './CompactSelect';
 import { currentHijriEventDate, resolveHijriEventDate } from '../utils/hijriEventDate';
 import { getDynamicEventOptions } from '../services/eventOptionsAdmin';
 import MemberPageHeader from './MemberPageHeader';
+import InviteePicker from '../invitations/InviteePicker';
 
 const FIELD_LIMITS = {
   hostName: 40,
@@ -234,6 +235,7 @@ function createFormState(event, defaultCity, defaults = {}) {
     hostContactOptional: source.hostContactOptional || '',
     isOnBehalfOf: Boolean(event?.isOnBehalfOf),
     organiserType: source.organiserType || 'private',
+    visibility: source.visibility || 'public',
     organiserId: source.organiserId || '',
     organiserName: source.organiserName || '',
     organisationType: source.organisationType || 'private',
@@ -287,6 +289,7 @@ export default function CreateEventForm({
   registrationTitle,
   onRegistrationTitleChange,
   registrationPosterControl,
+  invitationModeEnabled = false,
 }) {
   const cityCatalogueVersion = useCityCatalogueVersion();
   const defaults = useMemo(() => ({
@@ -294,6 +297,9 @@ export default function CreateEventForm({
     hostPhone: defaultHostPhone,
   }), [defaultHostName, defaultHostPhone]);
   const [form, setForm] = useState(() => createFormState(initialEvent, defaultCity, defaults));
+  const [invitees,setInvitees] = useState(initialEvent?.invitedNumbers || []);
+  const invitationOnly = form.visibility === 'invitation-only';
+  useEffect(()=>{if(!['private','personal'].includes(form.organiserType))setForm(current=>({...current,visibility:'public'}));},[form.organiserType]);
   const [attempted, setAttempted] = useState(false);
   const [localImage, setLocalImage] = useState(null);
   const [pickerError, setPickerError] = useState('');
@@ -674,6 +680,7 @@ export default function CreateEventForm({
       return;
     }
     if (!canSend) return;
+    if (invitationOnly && !initialEvent?.id && !invitees.length) { Alert.alert('Choose invitees','Add at least one mobile number for this invitation-only event.'); return; }
 
     const fullAddress = form.fullAddress.trim();
     const displayType = form.eventType === 'Custom'
@@ -691,6 +698,8 @@ export default function CreateEventForm({
       hostContactOptional: form.isOnBehalfOf ? form.hostContactOptional.trim() : '',
       isOnBehalfOf: form.isOnBehalfOf,
       organiserType: form.organiserType,
+      visibility: invitationOnly ? 'invitation-only' : 'public',
+      ...(invitationOnly ? { invitedNumbers: invitees } : {}),
       organiserId: form.organiserId,
       organiserName: getCentreName() || form.organiserName,
       organisationType: getOrganisationType(),
@@ -797,7 +806,7 @@ export default function CreateEventForm({
 
       <View style={styles.card}>
         {registrationMode && registrationPosterControl ? <Field label="Upload Event Poster" optional>{registrationPosterControl}</Field> : null}
-        {!registrationMode && <Field label="Upload Event Poster" optional error={attempted ? validation.imageUrl : ''}>
+        {!registrationMode && !invitationOnly && <Field label="Upload Event Poster" optional error={attempted ? validation.imageUrl : ''}>
           <EventPosterPicker uri={localImage?.uri || (isWebUrl(form.imageUrl) ? form.imageUrl.trim() : '')} onChoose={choosePoster} onRemove={removePoster} error={pickerError} disabled={submitting} />
           <Text style={styles.orText}>or use an image URL</Text>
           <TextInput
@@ -828,6 +837,15 @@ export default function CreateEventForm({
           <Text style={styles.helper}>{registrationMode ? 'Choose the event organiser. Registration posters remain private.' : 'Used to show the correct logo when no poster is uploaded.'}</Text>
           <CompactSelect title="Choose organiser" options={organiserOptions} value={selectedOrganiserValue} onChange={selectOrganiser} />
         </Field>
+
+        {invitationModeEnabled && ['private','personal'].includes(form.organiserType) && <Field label="Who can see this event?">
+          {initialEvent?.id && initialEvent.visibility !== 'invitation-only' ? <Text style={styles.helper}>Public events stay public. You can hide your event from My Events.</Text> : <>
+            <CompactSelect title="Event visibility" value={form.visibility} options={[{value:'public',label:'Public'},{value:'invitation-only',label:'Invitation only'}]} onChange={value=>update('visibility',value)} />
+            <Text style={styles.helper}>Invitation-only events are visible to the host, invited members and authorised administrators. Forwarding a link does not grant access.</Text>
+            {invitationOnly && !registrationMode && <Text style={styles.helper}>This single-date event and its invitation list are removed 90 days after the event.</Text>}
+            {invitationOnly && !initialEvent?.id && <InviteePicker value={invitees} onChange={setInvitees} disabled={submitting} />}
+          </>}
+        </Field>}
 
         <Field label="Host Name" error={attempted ? validation.hostName : ''}>
           <TextInput

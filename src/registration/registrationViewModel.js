@@ -1,6 +1,6 @@
 import { createDraft, validateDraft, registrationFields } from './prototypeModel';
 
-const EVENT_METADATA = ['hostName', 'organiserType', 'organiserId', 'organiserName', 'organisationType', 'isOnBehalfOf', 'eventSubject', 'audienceType', 'speakerName', 'reciters', 'timeMode', 'prayerName', 'prayerLabel', 'prayerOffsetMinutes', 'prayerTimeZone', 'hijriDate', 'enteredAsHijri', 'hijriDay', 'hijriMonth', 'hijriYear'];
+const EVENT_METADATA = ['visibility','hostName', 'organiserType', 'organiserId', 'organiserName', 'organisationType', 'isOnBehalfOf', 'eventSubject', 'audienceType', 'speakerName', 'reciters', 'timeMode', 'prayerName', 'prayerLabel', 'prayerOffsetMinutes', 'prayerTimeZone', 'hijriDate', 'enteredAsHijri', 'hijriDay', 'hijriMonth', 'hijriYear'];
 const eventMetadata = source => Object.fromEntries(EVENT_METADATA.filter(key => source[key] !== undefined).map(key => [key, source[key]]));
 
 // Only editors/reviewers opt into staging. Attendee entry always consumes top-level detail.
@@ -24,14 +24,14 @@ export function eventDraftFromDetail(detail, eventTypes) {
 }
 
 export function normalEventFromRegistrationDraft(draft, eventId) {
-  return { ...eventMetadata(draft), ...(eventId ? { id: eventId } : {}), eventType: draft.eventType, customEventType: draft.customEventType,
+  return { ...eventMetadata(draft), invitedNumbers:draft.invitedNumbers || [], ...(eventId ? { id: eventId } : {}), eventType: draft.eventType, customEventType: draft.customEventType,
     eventDate: draft.date, startTime: draft.startTime || '', endTime: draft.endTime || '',
     hostPhone: draft.hostPhone || '', hostContactOptional: draft.hostContactOptional || '',
     notes: draft.notes || '', address: draft.venue || { fullAddress: draft.address || '', suburb: draft.suburb || '' } };
 }
 
 export function registrationDraftFromNormalEvent(draft, event) {
-  return { ...draft, ...eventMetadata(event), eventType: event.eventType, customEventType: event.customEventType || '',
+  return { ...draft, ...eventMetadata(event), invitedNumbers:event.invitedNumbers || draft.invitedNumbers || [], eventType: event.eventType, customEventType: event.customEventType || '',
     date: event.eventDate, startTime: event.startTime || '', endTime: event.endTime || '',
     hostPhone: event.hostPhone || '', hostContactOptional: event.hostContactOptional || '',
     venue: { ...event.address }, address: event.address.fullAddress, suburb: event.address.suburb,

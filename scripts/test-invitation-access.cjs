@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { createHmac } = require('node:crypto');
 const { actorFromRecords, validateVisibility, privateEventRights, createPrivateEventAccess } = require('../backend/functions-events/invitations/access-policy');
 const phone = '+61412345678';
-const user = (uid = 'guest', changes = {}, profile = {}) => actorFromRecords({ uid, phoneNumber: phone, ...changes }, { role: 'user', ...profile });
+const user = (uid = 'guest', changes = {}, profile = {}) => actorFromRecords({ uid, phoneNumber: phone, ...changes }, { fullName:'Synthetic Member',email:'member@example.invalid',defaultCity:'sydney',role: 'user', ...profile });
 const event = kind => ({ kind, eventId: 'one', ownerUid: 'host', organiserType: 'personal', accessVersion: 1,
   visibility: 'invitation-only', status: kind === 'registration' ? 'approved' : 'active', city: 'sydney', hostName: 'Host' });
 const rights = (kind, actor, changes = {}, invitedPhones = [phone]) => privateEventRights({ kind, actor, event: { ...event(kind), ...changes }, invitedPhones });
@@ -75,14 +75,16 @@ test('invitation never creates registration eligibility when registration is clo
 function fixture() {
   const secret = 'test-only-key-do-not-use-in-production-12345';
   const data = new Map([
-    ['users/host', { role: 'user' }], ['users/guest', { role: 'user', phone: '+61400000000' }],
+    ['users/host', { fullName:'Synthetic Member',email:'member@example.invalid',defaultCity:'sydney',role: 'user' }], ['users/guest', { fullName:'Synthetic Member',email:'member@example.invalid',defaultCity:'sydney',role: 'user', phone: '+61400000000' }],
     ['invitationOnlyEvents/ordinary:one', event('ordinary')],
     ['whatsappInvitationLists/' + createHmac('sha256', secret).update('ordinary:one').digest('hex'), { phones: [phone] }],
     ['events/one', { ...event('ordinary'), hostName: 'Must never read this legacy document' }],
   ]);
   const seen = [];
-  const db = { collection: name => ({ doc: id => ({ key: name + '/' + id }) }) };
-  const tx = { get: async ref => { seen.push(ref.key); return { data: () => data.get(ref.key) }; } };
+  const ref = key => ({ key, doc: id => ref(key + '/' + id), collection: id => ref(key + '/' + id) });
+  const db = { collection: ref };
+  const tx = { get: async ref => { seen.push(ref.key); return { data: () => data.get(ref.key) }; },
+    set: (ref, value) => data.set(ref.key, value) };
   let returnedUid;
   const service = createPrivateEventAccess({ db, phoneKeySecret: secret,
     getAuthUser: async uid => ({ uid: returnedUid || uid, phoneNumber: phone }) });
@@ -108,3 +110,22 @@ test('hook rejects mismatched auth UID, event identity and hidden access through
   const mismatch = fixture(); mismatch.data.get('invitationOnlyEvents/ordinary:one').kind = 'registration';
   await assert.rejects(mismatch.service.checkAccess(mismatch.tx, context), { code: 'unavailable' });
 });
+
+for (const kind of ['ordinary', 'registration']) {
+  test(`${kind}: first authenticated access binds the invitation and a reassigned phone cannot inherit it`, async () => {
+    const f = fixture(), secret = 'test-only-key-do-not-use-in-production-12345';
+    const key = value => createHmac('sha256', secret).update(value).digest('hex');
+    if (kind === 'registration') {
+      f.data.set('registrationEvents/one', event(kind));
+      f.data.set('registrationInvitationLists/one', { phones: [phone] });
+    }
+    const context = { actorUid: 'guest', kind, eventId: 'one' };
+    await f.service.claimAccess(f.tx, context);
+    const binding = `${kind === 'registration' ? 'registrationInvitees' : 'privateEventRecipients'}/${key(phone)}/events/one`;
+    assert.equal(f.data.get(binding).boundUid, 'guest');
+    f.data.set('users/new-owner-of-phone', { fullName:'Synthetic Member',email:'member@example.invalid',defaultCity:'sydney',role: 'user' });
+    await assert.rejects(f.service.checkAccess(f.tx, { ...context, actorUid: 'new-owner-of-phone' }), { code: 'unavailable' });
+    assert.equal(f.data.get(binding).boundUid, 'guest');
+    assert.equal((await f.service.checkAccess(f.tx, context)).canView, true);
+  });
+}

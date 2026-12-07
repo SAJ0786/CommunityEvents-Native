@@ -1,3 +1,4 @@
+import RegistrationInvitationPanel from '../invitations/RegistrationInvitationPanel';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Pressable, Text, View } from 'react-native';
 import KeyboardAwareScrollView from './KeyboardAwareScrollView';
@@ -236,6 +237,7 @@ export default function RegistrationScreen({ enabled = false, user, profile, cit
   return <KeyboardAwareScrollView contentContainerStyle={styles.content}>
     <MemberPageHeader title={stage === 'responses' ? 'Registration responses' : stage === 'editor' ? detail ? 'Edit event and registration form' : 'Create registration event' : 'Event registration'} subtitle={cityLabel(city)} icon="clipboard-text-outline" tone="teal" onBack={onBack} backDisabled={busy} backAccessibilityLabel="Back to events" />
     {busy && <ActivityIndicator color={colors.tealDark} />}
+    {detail?.event.visibility==='invitation-only' && detail.event.ownerUid===user?.uid && <RegistrationInvitationPanel event={detail.event} api={api} onReload={()=>open(detail.event.id,'host-confirmation')}/>}
     {detail?.reviewFeedback && <Text style={styles.error}>{detail.reviewFeedback.message} Edit and save to resubmit for approval.</Text>}
     {notice ? <Text accessibilityRole="alert" style={styles.error}>{notice}</Text> : null}
     {stage === 'editor' && pendingSave.current && !busy && <View style={styles.panel}>

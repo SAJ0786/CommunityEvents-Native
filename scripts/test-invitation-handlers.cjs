@@ -9,17 +9,17 @@ const { createPrivateEventAccess } = require('../backend/functions-events/invita
 function fixture({ enabled = true, integrated = false } = {}) {
   const phone = '+61412345678', secret = 'handler-fixture-only-1234567890123456789';
   const keyFor = value => createHmac('sha256', secret).update(value).digest('hex');
-  const data = new Map([['users/host', { role: 'user', phone: '+61400000000' }]]);
+  const data = new Map([['users/host', { fullName:'Synthetic Member',email:'member@example.invalid',defaultCity:'sydney',role: 'user', phone: '+61400000000' }]]);
   let auth = { uid: 'host', phoneNumber: phone }, rights = { canManage: true };
   const calls = [];
-  const ref = key => ({ key, doc: id => ref(key + '/' + id), get: async () => ({ data: () => data.get(key) }) });
+  const ref = key => ({ key, doc: id => ref(key + '/' + id), collection: id => ref(key + '/' + id), get: async () => ({ data: () => data.get(key) }) });
   const db = { collection: ref, runTransaction: async work => {
     let writing = false; const writes = [];
     const result = await work({ get: async doc => { assert.equal(writing, false); return doc.get(); },
       set: (doc, value) => { writing = true; writes.push(() => data.set(doc.key, value)); } });
     writes.forEach(write => write()); return result;
   } };
-  const getAuthUser = async () => auth;
+  const getAuthUser = async uid => uid==='host'?auth:{uid,phoneNumber:phone};
   const access = integrated ? createPrivateEventAccess({ db, getAuthUser, phoneKeySecret: secret })
     : { checkAccess: async () => rights };
   const delivery = integrated ? createInvitationDelivery({ db, authoriseEvent: access.authoriseEvent,
@@ -103,7 +103,8 @@ test('real access and queue integration enforces ownership, saved recipients, co
   f.data.set('invitationOnlyEvents/ordinary:event-1', { ...event, hidden: true });
   await assert.rejects(f.api.sendPrivateEventInvitations(f.request()), { code: 'unavailable' });
   f.data.set('invitationOnlyEvents/ordinary:event-1', { ...event, ownerUid: 'other' });
-  f.data.set('users/host', { role: 'superAdmin' });
+  f.data.set('users/host', { ...f.data.get('users/host'), role: 'superAdmin' });
+  f.data.set('users/other', { fullName:'Synthetic Owner',email:'owner@example.invalid',defaultCity:'sydney',role:'user' });
   await assert.rejects(f.api.sendPrivateEventInvitations(f.request()), { code: 'unavailable' });
   await assert.rejects(f.api.addPrivateEventInvitees(f.request({ numbers: [f.phone] })), { code: 'unavailable' });
   await assert.rejects(f.api.getPrivateEventInvitationStatus(f.request()), { code: 'unauthorised' });

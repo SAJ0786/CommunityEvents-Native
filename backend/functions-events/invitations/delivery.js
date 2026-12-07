@@ -13,7 +13,7 @@ function createInvitationDelivery({ db, client, authoriseEvent, enabled = () => 
   }
   const keyFor = value => createHmac('sha256', phoneKeySecret).update(value).digest('hex');
   const phoneKey = phone => keyFor(normalisePhone(phone));
-  const listRef = (kind, id) => db.collection('whatsappInvitationLists').doc(keyFor(`${kind}:${id}`));
+  const listRef = (kind, id) => db.collection(kind==='registration'?'registrationInvitationLists':'whatsappInvitationLists').doc(kind==='registration'?id:keyFor(`ordinary:${id}`));
   const jobRef = id => db.collection('whatsappInvitationOutbox').doc(id);
   const consentRef = phone => db.collection('whatsappInvitationConsent').doc(phoneKey(phone));
   function checkEnabled() {

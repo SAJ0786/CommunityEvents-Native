@@ -1,5 +1,11 @@
 # WhatsApp event invitations — Meta setup and implementation record
 
+Current continuation: see [Invitation-only events and SDK 27 release record](PRIVATE_EVENTS_AND_SDK27_2026_12_07.md).
+Business verification is now approved. Native/web private-event code and SDK 27
+cloud validation builds have progressed; API sender coexistence/Tech Provider
+onboarding and sending remain pending. Earlier stage descriptions below are
+historical and must not be read as current deployment status.
+
 Version 1.4 — updated 7 December 2026. Direct Meta API replaces the manual-share delivery
 proposal in the earlier invitation brief. The host's one Send invitations action
 will target the saved list through Community Connect's business sender, not open
@@ -83,7 +89,7 @@ secure setup step, never pasted into chat or committed to source:
 - META_WHATSAPP_APP_SECRET: Meta developer App Secret for POST HMAC validation.
 - META_WHATSAPP_VERIFY_TOKEN: our generated webhook verification token, not the
   sender's two-step verification PIN. We generate and securely store this.
-- WHATSAPP_PHONE_INDEX_SECRET: our generated stable random HMAC secret. Internal
+- PRIVATE_EVENT_PHONE_KEY: our generated stable random HMAC secret. Internal
   only; not a Meta field or a value the account owner needs to choose.
 
 We will provide the callback URL and webhook verify-token setup once the

@@ -12,7 +12,7 @@ const active = (user, uid) => Boolean(user) && user.active !== false && user.isA
 const optionalEmail = user => (user.emailNotificationsEnabled ?? user.reminderEmailEnabled) !== false && user.eventNotificationsEnabled !== false;
 function recipientMatches(user, uid, job) {
   if (!active(user, uid)) return false;
-  const admin = user.role === 'superAdmin' || user.role === 'admin' && cityOf(user) === job.city;
+  const admin = user.role === 'superAdmin' || user.role === 'admin' && (job.privateEvent ? clean(user.adminCity).toLowerCase() : cityOf(user)) === job.city;
   if (job.audience === 'ids') return job.uids?.includes(uid);
   if (job.audience === 'admins') return admin;
   if (job.audience === 'superadmins') return user.role === 'superAdmin';
@@ -125,12 +125,12 @@ function register(deps = {}) {
   });
   const matrixRegistrationWritten = onDocumentWritten(opts('registrationEvents/{eventId}'), async event => {
     const before = event.data.before.data() || {}, after = event.data.after.data(); if (!after) return;
-    const common = { module: 'registration', eventId: event.params.eventId, city: eventCity(after) };
+    const common = { module: 'registration', eventId: event.params.eventId, city: eventCity(after), privateEvent:after.visibility==='invitation-only' };
     const pending = after.status === 'pending' || after.hasPendingChanges;
     if (pending && (!event.data.before.exists || Boolean(before.hidden) === Boolean(after.hidden)) && (!event.data.before.exists || before.revision !== after.revision) && !after.reviewDecision) await queue(`${event.id}:submit`, {
-      ...common, type: 'registration.submitted', title: 'Registration event awaiting approval', body: `${title(after)} was submitted for approval.`, channels: ['email', 'push'] });
+      ...common, type: 'registration.submitted', title: 'Registration event awaiting approval', body: after.visibility==='invitation-only'?'An invitation-only event was submitted for approval.':`${title(after)} was submitted for approval.`, channels: ['email', 'push'] });
     if (before.status !== 'approved' && after.status === 'approved' || before.hasPendingChanges && !after.hasPendingChanges && after.status === 'approved') await queue(`${event.id}:approved`, {
-      ...common, type: 'registration.approved', title: 'Registration event approved', body: `${title(after)} has been approved.`, audience: 'interested', uids: [after.ownerUid], channels: ['email'] });
+      ...common, type: 'registration.approved', title: 'Registration event approved', body: `${title(after)} has been approved.`, audience: after.visibility==='invitation-only'?'ids':'interested', uids: [after.ownerUid], channels: ['email'] });
     if (after.reviewDecision && before.reviewDecision !== after.reviewDecision) await queue(`${event.id}:decision`, {
       ...common, type: 'registration.reviewed', title: 'Registration event review completed', body: 'An administrator reviewed your event. Open My Events to see the decision and feedback.', audience: 'ids', uids: [after.ownerUid] });
   });

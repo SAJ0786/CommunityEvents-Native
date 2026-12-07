@@ -45,7 +45,7 @@ function createInvitationHandlers({ db, getAuthUser, delivery, access, phoneKeyS
     return db.runTransaction(async tx => {
       const rights = await access.checkAccess(tx, ctx);
       if (!rights.canManage) throw new InvitationError('unauthorised', 'Only the organiser may view the invitation list.');
-      const list = (await tx.get(db.collection('whatsappInvitationLists').doc(keyFor(`${ctx.kind}:${ctx.eventId}`)))).data();
+      const list = (await tx.get(db.collection(ctx.kind==='registration'?'registrationInvitationLists':'whatsappInvitationLists').doc(ctx.kind==='registration'?ctx.eventId:keyFor(`ordinary:${ctx.eventId}`)))).data();
       const phones = list?.phones || [];
       if (!Array.isArray(phones) || phones.length > 50) throw new InvitationError('invalid-list', 'The invitation list needs review.');
       const rows = [];

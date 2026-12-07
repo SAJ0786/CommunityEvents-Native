@@ -61,7 +61,7 @@ export const RECITER_TYPES = [
 ];
 
 export const ORGANISER_OPTIONS = [
-  { value: 'private', label: 'Private (individual host)', name: '', organisationType: 'private' },
+  { value: 'private', label: 'Personal (individual host)', name: '', organisationType: 'private' },
   { value: 'muhammadi', label: 'Muhammadi Welfare Association', name: 'Muhammadi Welfare Association', organisationType: 'centre' },
   { value: 'imamhasan', label: 'Imam Hasan Centre', name: 'Imam Hasan Centre', organisationType: 'centre' },
   { value: 'alamdar', label: 'Alamdar Granville', name: 'Alamdar Granville', organisationType: 'centre' },

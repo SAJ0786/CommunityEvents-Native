@@ -10,14 +10,16 @@ const HOST_MATCH = `    function hostThreadMatchesEvent(data) {
         : event.get('createdByUid', '') != '' ? event.createdByUid : event.get('userId', '');
       return data.get('eventCollection', 'events') in ['events', 'registrationEvents']
         && data.hostUid == host && event.get('hidden', false) == false
+        && event.get('visibility', 'public') == 'public'
         && (!registration || (event.get('status', '') == 'approved' && event.get('deletedAt', null) == null))
         && !(event.get('status', 'active') in ['inactive', 'archived', 'deleted', 'cancelled']);
     }`;
+const PRE_INVITATION_HOST_MATCH = HOST_MATCH.replace("\n        && event.get('visibility', 'public') == 'public'", '');
 function patchRegistrationHostRules(source) {
   const pattern = /    function hostThreadMatchesEvent\(data\) \{[\s\S]*?\n    \}/g;
   if ((source.match(pattern) || []).length !== 1) throw Error('Expected one authoritative host-event matcher.');
   const existing = source.match(pattern)[0];
-  if (![LEGACY_HOST_MATCH, HOST_MATCH].includes(existing)) throw Error('Host-event matcher changed since review; no deployment.');
+  if (![LEGACY_HOST_MATCH, PRE_INVITATION_HOST_MATCH, HOST_MATCH].includes(existing)) throw Error('Host-event matcher changed since review; no deployment.');
   source = source.replace(pattern, () => HOST_MATCH);
   const identity = "'type', 'eventId', 'hostUid', 'senderUid', 'participantUids'";
   const patched = "'type', 'eventId', 'eventCollection', 'hostUid', 'senderUid', 'participantUids'";

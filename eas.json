@@ -12,7 +12,8 @@
         "APP_RELEASE_MODE": "tester",
         "APP_CHECK_PROVIDER": "debug"
       },
-      "channel": "development"
+      "channel": "development",
+      "node": "22.23.2"
     },
     "apk": {
       "environment": "preview",
@@ -25,7 +26,8 @@
         "APP_RELEASE_MODE": "tester",
         "APP_CHECK_PROVIDER": "debug"
       },
-      "channel": "testing"
+      "channel": "testing",
+      "node": "22.23.2"
     },
     "preview": {
       "environment": "preview",
@@ -34,27 +36,29 @@
         "APP_RELEASE_MODE": "tester",
         "APP_CHECK_PROVIDER": "debug"
       },
-      "channel": "testing"
+      "channel": "testing",
+      "node": "22.23.2"
     },
     "ios-simulator": {
       "environment": "preview",
       "distribution": "internal",
       "ios": {
         "simulator": true,
-        "image": "macos-sequoia-15.6-xcode-26.0"
+        "image": "macos-tahoe-26.6-xcode-27.0"
       },
       "env": {
         "APP_RELEASE_MODE": "tester",
         "APP_CHECK_PROVIDER": "debug"
       },
-      "channel": "testing"
+      "channel": "testing",
+      "node": "22.23.2"
     },
     "ios-personal-testflight": {
       "environment": "preview",
       "distribution": "store",
       "autoIncrement": true,
       "ios": {
-        "image": "macos-sequoia-15.6-xcode-26.0"
+        "image": "macos-tahoe-26.6-xcode-27.0"
       },
       "env": {
         "APP_RELEASE_MODE": "tester",
@@ -62,7 +66,8 @@
         "IOS_BUNDLE_IDENTIFIER": "info.siza.communityconnect.personaltest",
         "IOS_GOOGLE_SERVICES_FILE": "./GoogleService-Info.personal-test.plist"
       },
-      "channel": "testing"
+      "channel": "testing",
+      "node": "22.23.2"
     },
     "registration-testflight": {
       "extends": "production",
@@ -91,7 +96,7 @@
       ],
       "autoIncrement": true,
       "ios": {
-        "image": "macos-sequoia-15.6-xcode-26.0"
+        "image": "macos-tahoe-26.6-xcode-27.0"
       },
       "env": {
         "APP_RELEASE_MODE": "production",
@@ -101,7 +106,8 @@
         "PROMOTION_AUDIENCE_CLIENT_ENABLED": "false",
         "EVENT_ATTENDANCE_CLIENT_ENABLED": "true"
       },
-      "channel": "production"
+      "channel": "production",
+      "node": "22.23.2"
     },
     "performance-audit": {
       "extends": "production",

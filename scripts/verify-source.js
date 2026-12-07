@@ -50,8 +50,8 @@ const storageRulesSource = fs.readFileSync(path.join(projectRoot, 'backend', 'st
 const storeLinksSource = fs.readFileSync(path.join(projectRoot, 'src', 'utils', 'storeLinks.js'), 'utf8');
 const recoveredEventsSource = fs.readFileSync(path.join(projectRoot, 'backend', 'functions-events', 'recovered-source.js'), 'utf8');
 
-if (packageJson.dependencies.expo !== '~54.0.37') {
-  throw new Error(`Expected Expo SDK 54 dependency, found ${packageJson.dependencies.expo || 'missing'}.`);
+if (packageJson.dependencies.expo !== '~57.0.34') {
+  throw new Error(`Expected Expo SDK 57 dependency, found ${packageJson.dependencies.expo || 'missing'}.`);
 }
 if (!androidGradleSource.includes('signingConfig signingConfigs.release') ||
     !androidGradleSource.includes('ANDROID_RELEASE_STORE_PASSWORD') ||

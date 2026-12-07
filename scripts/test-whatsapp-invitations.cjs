@@ -52,7 +52,7 @@ test('uncertain provider outcomes cannot silently become retryable failures', as
 function fixture({ enabled = true } = {}) {
   const data = new Map(), calls = [];
   let serial = Promise.resolve();
-  const ref = key => ({ key, doc: id => ref(key + '/' + id) });
+  const ref = key => ({ key, doc: id => ref(key + '/' + id), collection: id => ref(key + '/' + id) });
   const db = { collection: ref, runTransaction: work => {
     const run = serial.then(async () => {
       let writing = false; const writes = [];
@@ -93,7 +93,7 @@ test('sending is disabled by default and requires trusted current ownership, per
 test('real private-access hook and delivery service share the same saved-list identity and recheck disabled owners', async () => {
   const f = fixture(), secret = 'integration-test-secret-12345678901234567890';
   let disabled = false, sends = 0;
-  f.data.set('users/host', { role: 'user' });
+  f.data.set('users/host', { fullName:'Synthetic Member',email:'member@example.invalid',defaultCity:'sydney',role: 'user' });
   f.data.set('invitationOnlyEvents/ordinary:event-1', {
     kind: 'ordinary', eventId: 'event-1', accessVersion: 1, ownerUid: 'host',
     organiserType: 'personal', visibility: 'invitation-only', status: 'active', city: 'sydney', hostName: 'Host',

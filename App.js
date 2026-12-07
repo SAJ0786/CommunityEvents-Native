@@ -36,6 +36,8 @@ import ModuleEntryScreen from './src/components/ModuleEntryScreen';
 import CompleteProfileScreen from './src/components/CompleteProfileScreen';
 import StoreUpdateNotice from './src/components/StoreUpdateNotice';
 import BrandedStartupScreen from './src/components/BrandedStartupScreen';
+import PrivateEventsScreen from './src/invitations/PrivateEventsScreen';
+import { PRIVATE_EVENTS_ENABLED, privateEvents } from './src/invitations/client';
 import RequiredStoreUpdateGate, { useRequiredStoreVersion } from './src/components/RequiredStoreUpdateGate';
 import { useCityCatalogueRefresh } from './src/services/cityCatalogue';
 import { memberEntryState } from './src/utils/memberProfile';
@@ -264,6 +266,8 @@ function MainApp() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const [privateTarget,setPrivateTarget] = useState(null);
+  const privateCreateKey=useRef(null);
   const [streamEvent, setStreamEvent] = useState(null);
   const [activeTab, setActiveTab] = useState('home');
   const [hostInboxThreadId, setHostInboxThreadId] = useState('');
@@ -901,8 +905,16 @@ function MainApp() {
       const {
         _localImageUri,
         _localImageMimeType,
+        invitedNumbers,
         ...eventPayload
       } = payload;
+      if (PRIVATE_EVENTS_ENABLED && (eventPayload.visibility === 'invitation-only' || editingEvent?.invitationOnly)) {
+        if (editingEvent?.invitationOnly && eventPayload.visibility === 'public') throw Error('Use Make public from the invitation card to confirm this permanent change.');
+        if (!privateCreateKey.current) privateCreateKey.current = `private-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const result=await privateEvents.save({draft:eventPayload,...(editingEvent?.id?{eventId:editingEvent.id,expectedRevision:editingEvent.revision}:{createKey:privateCreateKey.current,numbers:invitedNumbers})});
+        privateCreateKey.current=null;setEditingEvent(null);setPrivateTarget({eventId:result.eventId,nonce:Date.now()});setCreateSuccess('Invitation-only event saved. No messages have been sent.');setActiveTab('private_events');
+        return;
+      }
       let poster = {};
       if (_localImageUri) {
         poster = await uploadEventPoster(
@@ -1335,6 +1347,7 @@ function MainApp() {
           const rows=await getPublicEvents();
           let event=rows.find(row=>row.id===target.id);
           if(!event && !currentUser.isAnonymous)event=(await getUserEventSubmissions(currentUser.uid)).find(row=>row.id===target.id);
+          if(!event && PRIVATE_EVENTS_ENABLED && !currentUser.isAnonymous){await privateEvents.get(target.id);if(active){setPrivateTarget({eventId:target.id,nonce:Date.now()});setAppModule('events');setActiveTab('private_events');}return;}
           if(!active)return;
           if(!event || (event.hidden && event.createdByUserId!==currentUser.uid))throw Error('This event is currently unavailable.');
           setSelectedEvent(event);
@@ -1429,6 +1442,7 @@ function MainApp() {
           ['broadcast', 'Live', colors.roseSoft, colors.rose, () => requestTabChange('streams')],
           ['moon-waning-crescent', 'Hijri', colors.purpleSoft, colors.purple, () => requestTabChange('hijri-calendar')],
           ['calendar-month-outline', 'Calendar', colors.tealSoft, colors.tealDark, () => requestTabChange('calendar')],
+          ...(PRIVATE_EVENTS_ENABLED ? [['email-lock-outline','Invitations',colors.tealSoft,colors.tealDark,()=>{if(isGuest){requestSignIn('Sign in with your invited mobile number.');return;}setPrivateTarget(null);setActiveTab('private_events');}]] : []),
         ].map(([icon, label, backgroundColor, color, onPress]) => (
           <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: icon === 'clipboard-text-outline' && registrationOnly }} onPress={onPress} style={({ pressed }) => [styles.quickAction, { width: quickAccess.tile.width * Math.max(1, fontScale) }, pressed && styles.eventShortcutPressed]}>
             <View style={[styles.quickOrb, { backgroundColor }]}><MaterialCommunityIcons color={color} name={icon} size={20} /></View>
@@ -1561,6 +1575,8 @@ function MainApp() {
           initialFilter={directoryFilter}
           onInitialFilterConsumed={() => setDirectoryFilter(null)}
         />
+      ) : PRIVATE_EVENTS_ENABLED && activeTab === 'private_events' ? (
+        <PrivateEventsScreen key={`${currentUser?.uid}-${privateTarget?.nonce || 'list'}`} initialEventId={privateTarget?.eventId} initialScope={privateTarget?.scope || 'invited'} profile={profile} onOpenRegistration={event=>{setRegistrationTarget({eventId:event.id,action:'entry',nonce:Date.now()});setActiveTab('registration');}} onBack={()=>{setPrivateTarget(null);setActiveTab('home');}} onEdit={event=>{setEditingEvent(event);setCreateMode('single');setCreateError('');setCreateSuccess('');setActiveTab('create');}} onPublished={()=>loadEvents({refresh:true})}/>
       ) : REGISTRATION_ENABLED && activeTab === 'registration' ? (
         <RegistrationScreen key={`${currentUser?.uid || 'guest'}-${selectedCity}-${registrationTarget?.nonce || ''}`} enabled initialEventId={registrationTarget?.eventId} initialAction={registrationTarget?.action || 'entry'} user={currentUser} profile={profile} city={selectedCity} onMyEvents={() => { setRegistrationTarget(null); setRegistrationRefresh(value => value + 1); setActiveTab('my_events'); }} onBack={() => { setRegistrationTarget(null); setRegistrationRefresh(value => value + 1); setActiveTab('home'); }} onRequireSignIn={requestSignIn} />
       ) : activeTab === 'home' && homeViewMode === 'map' ? (
@@ -1592,6 +1608,7 @@ function MainApp() {
       ) : activeTab === 'my_events' ? (
         <MyEventsScreen
           userUid={currentUser?.uid}
+          onOpenPrivateEvents={PRIVATE_EVENTS_ENABLED?()=>{setPrivateTarget({scope:'mine',nonce:Date.now()});setActiveTab('private_events');}:undefined}
           events={[...new Map([...myEvents, ...hostRegistrationEvents, ...attendingRegistrationEvents].map(event => [event.id, event])).values()].sort(compareEventsByDateTime)}
           loading={myEventsLoading}
           error={myEventsError || registrationError}
@@ -1637,6 +1654,7 @@ function MainApp() {
           events={events}
           onNavigate={setActiveTab}
           onEditEvent={handleEditMyEvent}
+          onOpenPrivateEvents={PRIVATE_EVENTS_ENABLED?()=>{setPrivateTarget({scope:'management',nonce:Date.now()});setActiveTab('private_events');}:undefined}
           onCopyEvent={handleCopyMyEvent}
           onEditSeries={handleEditSeries}
           onOpenRegistration={(event, action) => { setRegistrationTarget({ eventId: event.id, action, nonce: Date.now() }); setActiveTab('registration'); }}
@@ -1703,6 +1721,7 @@ function MainApp() {
           defaultHostPhone={profile?.phone || currentUser?.phoneNumber || ''}
           existingEvents={events}
           initialEvent={editingEvent}
+          invitationModeEnabled={PRIVATE_EVENTS_ENABLED && !editingEvent?.__editSeries}
           title={editingEvent?.__editSeries ? 'Edit Entire Series' : editingEvent?.id ? 'Edit Event' : 'Add Event'}
           subtitle={editingEvent?.__editSeries ? 'Shared details will be updated across the series. Each event keeps its own date.' : editingEvent?.id ? 'Update your community event' : 'Add a new community event'}
           submitLabel={editingEvent?.__editSeries ? 'Update Entire Series' : editingEvent?.id ? 'Update Event' : 'Add Event'}

@@ -98,7 +98,8 @@
             "extraProguardRules": "-keep @interface expo.modules.kotlin.records.Field { *; }\n-keep class expo.modules.notifications.** { *; }"
           },
           "ios": {
-            "deploymentTarget": "15.1",
+            "deploymentTarget": "16.4",
+            "enableSceneSupport": true,
             "useFrameworks": "static",
             "extraPods": [
               {
@@ -149,6 +150,12 @@
         {
           "photosPermission": "Allow Community Connect Australia to select event posters and business images from your photos.",
           "microphonePermission": "Allow Community Connect Australia to use your microphone when you choose to live stream an event."
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Choose contacts to invite to your personal event. Only selected mobile numbers are saved."
         }
       ]
     ],

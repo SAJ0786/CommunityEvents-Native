@@ -438,6 +438,7 @@ export default function AdminDashboardScreen({
   onCopyEvent,
   onEditSeries,
   onOpenRegistration,
+  onOpenPrivateEvents,
   onPlayAzaan,
 }) {
   const adminScrollRef = useRef(null);
@@ -1957,6 +1958,7 @@ export default function AdminDashboardScreen({
       {panel === 'overview' ? (
         <>
           <CityManagementPanel profile={profile} />
+          {onOpenPrivateEvents && <Pressable accessibilityRole='button' onPress={onOpenPrivateEvents} style={styles.dashboardProfileCard}><View><Text style={styles.dashboardName}>Invitation-only events</Text><Text style={styles.dashboardIdentityMeta}>Hidden events are labelled before deletion</Text></View></Pressable>}
           <View style={styles.dashboardProfileCard}>
             <View style={styles.dashboardAvatar}>
               <Text style={styles.dashboardAvatarText}>{getInitials(adminDisplayName)}</Text>
@@ -2503,7 +2505,7 @@ export default function AdminDashboardScreen({
                   action: () => { setAdminEventView('active'); setAdminStatusFilter('all'); setAdminSeriesFilter('all'); setAdminEventType('centre'); },
                 },
                 {
-                  key: 'private', label: 'Private Events', value: adminEvents.filter(item => (item.organiserType || item.organisationType) === 'private').length,
+                  key: 'private', label: 'Personal Events', value: adminEvents.filter(item => (item.organiserType || item.organisationType) === 'private').length,
                   active: adminEventView === 'active' && adminEventType === 'private',
                   action: () => { setAdminEventView('active'); setAdminStatusFilter('all'); setAdminSeriesFilter('all'); setAdminEventType('private'); },
                 },
@@ -2579,7 +2581,7 @@ export default function AdminDashboardScreen({
               </View>
 
               <Text style={styles.inputLabel}>Organiser type</Text>
-              <CompactSelect value={adminEventType} onChange={setAdminEventType} options={[{ value: 'all', label: 'All organisers' }, { value: 'centre', label: 'Centre / Organisation' }, { value: 'private', label: 'Private host' }]} />
+              <CompactSelect value={adminEventType} onChange={setAdminEventType} options={[{ value: 'all', label: 'All organisers' }, { value: 'centre', label: 'Centre / Organisation' }, { value: 'private', label: 'Personal host' }]} />
             {false ? <View style={styles.rowWrap}>
               {[
                 ['all', 'All'],

@@ -20,10 +20,12 @@ async function main() {
   const allowed = ['dailyEmailReminders', 'dailyPushReminders', 'monthlyHijriReminder', 'sendRemindersNow', 'onReminderEmailJobCreated', 'onEventCreated', 'onEventDeleted', 'onUserCreated', 'onAiReportCreated', 'sendEditOtp'];
   const matrix = ['registrationReminderStatus','scheduleRegistrationNotice','onEventCreated','onEventDeleted','matrixEventUpdated','matrixProfileWritten','matrixHostMessage','matrixRegistrationWritten','matrixRegistrationBooking','matrixRegistrationChange','deliverNotificationMatrix'];
   const queue = ['deliverQueuedEventEmail','reconcileQueuedEventEmail'];
+  const attendance=['getEventAttendance','setEventAttendance','cleanupAttendanceAccount'];
+  const privateEvents=['savePrivateEvent','getPrivateEvent','listPrivateEvents','addPrivateEventGuests','changePrivateEvent','respondToPrivateEvent','cleanupPrivateEvents'];
   const values = names => Object.fromEntries(names.map(name => [name, name]));
-  const entry = { exports: {}, require: name => name === './notification-matrix' ? { register: () => values(matrix) } : name === './queued-email' ? { register: () => values(queue) } : name.includes('firestore') ? { onDocumentCreated: (_options,handler) => handler } : values(allowed) };
+  const entry = { exports: {}, require: name => name === './notification-matrix' ? { register: () => values(matrix) } : name === './queued-email' ? { register: () => values(queue) } : name === './event-attendance' ? { register: () => values(attendance) } : name === './invitations/register-private' ? { registerPrivateEvents: () => values(privateEvents) } : name.includes('firestore') ? { onDocumentCreated: (_options,handler) => handler } : values(allowed) };
   vm.runInNewContext(fs.readFileSync(path.join(folder, 'email-entrypoints.js'), 'utf8'), entry);
-  assert.deepEqual(Object.keys(entry.exports).sort(), [...new Set([...allowed,...matrix,...queue])].sort());
+  assert.deepEqual(Object.keys(entry.exports).sort(), [...new Set([...allowed,...matrix,...queue,...attendance,...privateEvents])].sort());
   assert.equal(JSON.parse(fs.readFileSync(path.join(folder, 'package.json'))).main, 'email-entrypoints.js');
   const message = { from: 'sender@example.test', to: 'recipient@example.test', replyTo: 'support@siza.info',
     subject: 'Test <subject>', headers: { 'X-Test': 'true' }, attachments: [{ filename: 'example.txt', content: 'test' }],

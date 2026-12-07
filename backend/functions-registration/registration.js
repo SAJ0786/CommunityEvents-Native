@@ -1,6 +1,7 @@
 const { createHash, randomUUID } = require('node:crypto');
 const { enqueuePosterCleanup } = require('./posterMaintenance');
 const { eventMetadata } = require('./eventMetadata');
+const { createRegistrationInvitationAccess } = require('./invitation-access');
 const model = import('./formModel.mjs');
 const catalogueModel = import('./cityCatalogue.mjs');
 const venueModel = import('./privateVenue.mjs');
@@ -32,7 +33,7 @@ function canTransfer(actor, event) {
     && (actor.profile.role === 'superAdmin' || (actor.profile.adminCity || actor.profile.defaultCity) === event.city)
     && !event.deletedAt && event.status !== 'cancelled' && !event.isLive);
 }
-function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Date(), enabled = () => false }) {
+function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Date(), enabled = () => false, getAuthUser, lookupPhoneUsers = async () => [], invitationPhoneKeySecret = () => '', privateEventsEnabled = () => false }) {
   const displayName = value => typeof value === 'string' ? value.trim().slice(0,160) : '';
   async function submitterName(tx, event, cache = new Map()) {
     const saved = displayName(event.submittedByName);
@@ -42,6 +43,14 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
   }
 
   const fail = (code, message) => { throw new HttpsError(code, message); };
+  const invitations=createRegistrationInvitationAccess({db,getAuthUser,lookupPhoneUsers,phoneKeySecret:invitationPhoneKeySecret,enabled:privateEventsEnabled,fail});
+  // Claims are transaction-local. Flush only after all reads, including on
+  // read-only cards, so a recycled number cannot inherit an existing invitation.
+  function transaction(work){return db.runTransaction(async real=>{
+    const tx={get:(...args)=>real.get(...args)};
+    for(const method of ['set','update','delete'])tx[method]=(...args)=>{invitations.flushClaims(tx,real);return real[method](...args);};
+    const result=await work(tx);invitations.flushClaims(tx,real);return result;
+  });}
   const id = value => { if (typeof value !== 'string' || !ID.test(value) || ['__proto__', 'prototype', 'constructor'].includes(value)) fail('invalid-argument', 'Invalid record reference.'); return value; };
   const gate = () => { if (!enabled()) fail('failed-precondition', 'Event registration is not available yet.'); };
   const eventRef = value => db.collection('registrationEvents').doc(id(value));
@@ -57,10 +66,12 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
     if (!snapshot.exists || !active(snapshot.data())) fail('permission-denied', 'An active member account is required.');
     return { uid: request.auth.uid, profile: snapshot.data() };
   }
-  async function readEvent(value, transaction) {
+  async function readEvent(value, transaction, request, deleteOnly = false) {
     const ref = eventRef(value); const snap = transaction ? await transaction.get(ref) : await ref.get();
     if (!snap.exists) fail('not-found', 'Event not found.');
-    return { ...snap.data(), id: ref.id };
+    const event={ ...snap.data(), id: ref.id };
+    await invitations.requireAccess(request,event,transaction,deleteOnly);
+    return event;
   }
   async function zone(city, transaction) {
     const ref = db.collection('settings').doc('cityCatalogue');
@@ -101,9 +112,9 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
   };
   async function setRegistrationEventVisibility(request) {
     if (typeof request.data?.hidden !== 'boolean') fail('invalid-argument', 'Choose event visibility.');
-    return db.runTransaction(async tx => {
+    return transaction(async tx => {
       const caller = await actor(request, tx);
-      const event = await readEvent(request.data?.eventId, tx);
+      const event = await readEvent(request.data?.eventId, tx, request);
       if (caller.uid !== event.ownerUid) fail('permission-denied', 'Only the organiser may change event visibility.');
       if (event.deletedAt || event.status === 'cancelled') fail('failed-precondition', 'A cancelled or deleted event cannot be made visible.');
       if (request.data.expectedRevision !== event.revision) fail('aborted', 'The event has changed. Reload before changing visibility.');
@@ -119,8 +130,8 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
   };
   async function transferRegistrationEventOwnership(request) {
     if (request.data?.confirmation !== 'TRANSFER EVENT') fail('invalid-argument', 'Confirm the ownership transfer.');
-    return db.runTransaction(async tx => {
-      const caller = await actor(request,tx), event = await readEvent(request.data?.eventId,tx);
+    return transaction(async tx => {
+      const caller = await actor(request,tx), event = await readEvent(request.data?.eventId,tx,request);
       if (!canTransfer(caller,event)) fail('permission-denied', 'Only an authorised administrator can transfer an available event. Hidden events remain organiser-only. Stop any live stream before transferring.');
       if (request.data.expectedRevision !== event.revision) fail('aborted','The event has changed. Reload before transferring.');
       const toUid=id(request.data.toUid);
@@ -137,6 +148,7 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
   }
   async function createRegistrationSeries(request) {
     await actor(request);
+    if (request.data?.draft?.visibility === 'invitation-only') fail('failed-precondition', 'Create invitation-only events as a single occurrence.');
     const city = id(request.data?.city);
     const createKey = id(request.data?.createKey);
     const raw = request.data?.draft;
@@ -176,7 +188,7 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
     const seriesId = createHash('sha256').update(`series:${request.auth?.uid}:${createKey}`).digest('hex');
     const receiptRef = db.collection('registrationSeries').doc(seriesId);
     const references = drafts.map((_, index) => eventRef(createHash('sha256').update(`${seriesId}:${index}`).digest('hex')));
-    return db.runTransaction(async tx => {
+    return transaction(async tx => {
       const caller = await actor(request, tx);
       const receipt = await tx.get(receiptRef);
       if (receipt.exists) {
@@ -245,15 +257,18 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
     const createKey = request.data?.eventId ? null : id(request.data?.createKey);
     const fingerprint = createHash('sha256').update(JSON.stringify({ draft, city, venue })).digest('hex');
     const reference = request.data?.eventId ? eventRef(request.data.eventId) : eventRef(createHash('sha256').update(`${request.auth?.uid}:${createKey}`).digest('hex'));
-    return db.runTransaction(async tx => {
+    return transaction(async tx => {
       const caller = await actor(request, tx); const currentSnap = await tx.get(reference); const current = currentSnap.exists ? currentSnap.data() : null;
       if (current && createKey) {
         if (current.ownerUid !== caller.uid || current.creationFingerprint !== fingerprint) fail('already-exists', 'This event creation reference was already used.');
         return { eventId: reference.id, revision: current.revision, status: current.status };
       }
+      if(current)await invitations.requireAccess(request,{...current,id:reference.id},tx);
       if (current && (!manages(caller, current) || !manages(caller, { ...current, city }))) fail('permission-denied', 'You cannot edit this event.');
       if (current?.status === 'cancelled' || current?.deletedAt) fail('failed-precondition', 'A cancelled or deleted event cannot be edited.');
       if (current && request.data.expectedRevision !== current.revision) fail('aborted', 'The event has changed. Reload before saving.');
+      const invitation = await invitations.validateDraft(request.data.draft,current,caller,tx,reference.id);
+      if(invitation.visibility==='invitation-only' && !request.app?.appId) fail('unauthenticated','Open the current app to create or edit invitations.');
       const timeZone = await zone(city, tx);
       const pending = current ? (await tx.get(pendingRef(reference.id))).data() : null;
       const editingEvent = pending?.event || current;
@@ -274,7 +289,7 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
       if (current?.registrationCount > 0 && formChanged && localMinute(now(), timeZone).slice(0, 10) >= draft.date) fail('failed-precondition', 'Registration questions cannot change on or after event day when attendees have registered.');
       const formVersion = formChanged ? revision : previousForm.version;
       const status = current?.status || 'pending';
-      const publicData = { ...(await model).publicEvent({ ...editingEvent, ...draft }), ...schedule, city, timeZone, ownerUid: current?.ownerUid || caller.uid, submittedByName: current ? await submitterName(tx,current) : displayName(caller.profile.fullName), revision,
+      const publicData = { ...(await model).publicEvent({ ...editingEvent, ...draft }), visibility:invitation.visibility, ...schedule, city, timeZone, ownerUid: current?.ownerUid || caller.uid, submittedByName: current ? await submitterName(tx,current) : displayName(caller.profile.fullName), revision,
         formVersion, status, hidden: current?.hidden === true, reservedPlaces: current?.reservedPlaces || 0, registrationCount: current?.registrationCount || 0,
         createdAt: current?.createdAt || now().toISOString(), updatedAt: now().toISOString(), allowCancellation: draft.allowCancellation, creationFingerprint: current?.creationFingerprint || fingerprint };
       if (current?.approvedAt) { publicData.approvedAt = current.approvedAt; publicData.approvedBy = current.approvedBy; }
@@ -293,6 +308,7 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
         tx.update(reference, { revision, hasPendingChanges: true, reviewDecision: '', reviewFeedback: '' });
         return { eventId: reference.id, revision, status, hasPendingChanges: true };
       }
+      invitations.saveList(tx,reference.id,invitation.phones,invitation.bindings);
       tx.set(reference, publicData);
       tx.set(privateRef(reference.id), privateData);
       tx.set(formRef(reference.id), formData);
@@ -300,10 +316,10 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
     });
   }
   async function approveRegistrationEvent(request) {
-    return db.runTransaction(tx => approveInTransaction(request,tx));
+    return transaction(tx => approveInTransaction(request,tx));
   }
   async function approveInTransaction(request,tx) {
-      const caller = await actor(request, tx); const event = await readEvent(request.data?.eventId, tx);
+      const caller = await actor(request, tx); const event = await readEvent(request.data?.eventId, tx, request);
       if (!approves(caller, event)) fail('permission-denied', 'Only a super admin can approve an event.');
       if (event.deletedAt || event.reviewDecision || (event.status !== 'pending' && !(event.status === 'approved' && event.hasPendingChanges))) fail('failed-precondition', 'Only a pending event or submitted changes can be approved.');
       if (request.data.expectedRevision !== event.revision) fail('aborted', 'Review the latest event before approval.');
@@ -346,20 +362,20 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
     gate();const selected=request.data?.occurrences;
     if(!Array.isArray(selected)||!selected.length||selected.length>100||new Set(selected.map(row=>row?.eventId)).size!==selected.length)fail('invalid-argument','Choose between 1 and 100 different occurrences.');
     const baseId=id(request.data.eventId),requestId=id(request.data.requestId);
-    return db.runTransaction(async tx=>{
+    return transaction(async tx=>{
       const caller=await actor(request,tx);
       if(!approves(caller))fail('permission-denied','Only a super admin can approve a series.');
       const receiptRef=eventRef(baseId).collection('seriesApprovalOperations').doc(createHash('sha256').update(JSON.stringify([caller.uid,requestId])).digest('hex'));
       const hash=createHash('sha256').update(JSON.stringify(request.data)).digest('hex'),receipt=await tx.get(receiptRef);
       if(receipt.exists){if(receipt.data().hash!==hash)fail('already-exists','This approval reference was already used.');return receipt.data().result;}
-      const base=await readEvent(baseId,tx);if(!base.seriesId||base.deletedAt)fail('failed-precondition','Reload a series event before approving.');
+      const base=await readEvent(baseId,tx,request);if(!base.seriesId||base.deletedAt)fail('failed-precondition','Reload a series event before approving.');
       const writes=[],cache=new Map();let bytes=0;
       const stage=(method,args)=>{bytes+=Buffer.byteLength(JSON.stringify(args[1]||{}));writes.push(()=>tx[method](...args));};
       const staged={get:ref=>{if(!cache.has(ref.path))cache.set(ref.path,tx.get(ref));return cache.get(ref.path);},
         set:(...args)=>stage('set',args),update:(...args)=>stage('update',args),delete:(...args)=>stage('delete',args)};
       const events=[];
       for(const row of selected){
-        const event=await readEvent(row?.eventId,staged);
+        const event=await readEvent(row?.eventId,staged,request);
         if(event.seriesId!==base.seriesId||event.ownerUid!==base.ownerUid)fail('invalid-argument','Choose occurrences from the same series.');
         try{events.push(await approveInTransaction({...request,data:{eventId:event.id,expectedRevision:row.expectedRevision}},staged));}
         catch(error){throw new HttpsError(error.code||'internal',`${event.date}: ${error.message}`);}
@@ -372,8 +388,8 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
     const decision = request.data?.decision;
     const feedback = String(request.data?.feedback || '').trim();
     if (!['rejected', 'changes-requested'].includes(decision) || !feedback || feedback.length > 2000) fail('invalid-argument', 'Choose a decision and enter feedback (up to 2000 characters).');
-    return db.runTransaction(async tx => {
-      const caller = await actor(request, tx); const event = await readEvent(request.data?.eventId, tx);
+    return transaction(async tx => {
+      const caller = await actor(request, tx); const event = await readEvent(request.data?.eventId, tx, request);
       if (!approves(caller, event)) fail('permission-denied', 'Only a super admin can review an event.');
       if (event.deletedAt || event.reviewDecision || (event.status !== 'pending' && !(event.status === 'approved' && event.hasPendingChanges))) fail('failed-precondition', 'Reload an event awaiting review.');
       if (request.data.expectedRevision !== event.revision) fail('aborted', 'Review the latest event before deciding.');
@@ -383,13 +399,15 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
     });
   }
   async function submitEventRegistration(request) {
-    return db.runTransaction(tx => submitInTransaction(request, tx));
+    return transaction(tx => submitInTransaction(request, tx));
   }
   async function submitInTransaction(request, tx) {
     const eventId = id(request.data?.eventId); const requestId = id(request.data?.requestId);
     const hash = createHash('sha256').update(JSON.stringify({ answers: request.data.answers, places: request.data.places, formVersion: request.data.formVersion, expectedRevision: request.data.expectedRevision })).digest('hex');
-      const caller = await actor(request, tx); const event = await readEvent(eventId, tx);
+      const caller = await actor(request, tx); const event = await readEvent(eventId, tx, request);
       requireVisible(caller,event);
+      const invitationRights=await invitations.rights(request,event,tx);
+      if(!invitationRights.participant)fail('permission-denied','An invitation to your verified mobile number is required to register.');
       const operationId = createHash('sha256').update(JSON.stringify([caller.uid, requestId])).digest('hex');
       const receiptRef = eventRef(eventId).collection('operations').doc(operationId);
       const receipt = await tx.get(receiptRef);
@@ -432,13 +450,13 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
       || new Set(selected.map(row => row?.eventId)).size !== selected.length) fail('invalid-argument', 'Choose between 1 and 100 different occurrences.');
     const baseId = id(request.data.eventId), requestId = id(request.data.requestId);
     if (Buffer.byteLength(JSON.stringify(request.data)) > 100000) fail('invalid-argument', 'This registration is too large.');
-    return db.runTransaction(async tx => {
+    return transaction(async tx => {
       const caller = await actor(request, tx);
       const receiptRef = eventRef(baseId).collection('seriesOperations').doc(createHash('sha256').update(JSON.stringify([caller.uid,requestId])).digest('hex'));
       const hash = createHash('sha256').update(JSON.stringify(request.data)).digest('hex');
       const receipt = await tx.get(receiptRef);
       if (receipt.exists) { if (receipt.data().hash !== hash) fail('already-exists','This submission reference was already used.'); return receipt.data().result; }
-      const base = await readEvent(baseId,tx);
+      const base = await readEvent(baseId,tx,request);
       requireVisible(caller,base);
       if (!base.seriesId || base.deletedAt || base.status !== 'approved') fail('failed-precondition','Reload an approved series occurrence.');
       const baseForm = (await tx.get(formRef(baseId))).data();
@@ -449,7 +467,7 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
         set: (...args) => writes.push(() => tx.set(...args)), update: (...args) => writes.push(() => tx.update(...args)) };
       const registrations = [];
       for (const row of selected) {
-        const event = await readEvent(row?.eventId,staged);
+        const event = await readEvent(row?.eventId,staged,request);
         if (event.seriesId !== base.seriesId || event.ownerUid !== base.ownerUid || event.deletedAt) fail('invalid-argument','Choose occurrences from the same event series.');
         const form = (await staged.get(formRef(event.id))).data();
         if (signature(form) !== signature(baseForm)) fail('failed-precondition',`${event.date}: this occurrence has a different form. Register for it separately.`);
@@ -466,8 +484,8 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
     });
   }
   async function cancelEventRegistration(request) {
-    return db.runTransaction(async tx => {
-      const caller = await actor(request, tx); const event = await readEvent(request.data?.eventId, tx);
+    return transaction(async tx => {
+      const caller = await actor(request, tx); const event = await readEvent(request.data?.eventId, tx, request);
       requireVisible(caller,event);
       const ref = bookingRef(event.id, caller.uid); const snapshot = await tx.get(ref); const booking = snapshot.data();
       if (!booking || booking.status === 'cancelled') return { status: 'cancelled' };
@@ -486,8 +504,8 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
   }
   async function cancelRegistrationEvent(request) {
     if (request.data?.confirmation !== 'CANCEL EVENT') fail('invalid-argument', 'Confirm that you want to cancel the whole event.');
-    return db.runTransaction(async tx => {
-      const caller = await actor(request, tx); const event = await readEvent(request.data?.eventId, tx);
+    return transaction(async tx => {
+      const caller = await actor(request, tx); const event = await readEvent(request.data?.eventId, tx, request);
       if (!manages(caller, event)) fail('permission-denied', 'You cannot cancel this event.');
       if (event.status === 'cancelled') return { eventId: event.id, revision: event.revision, status: 'cancelled' };
       if (request.data.expectedRevision !== event.revision) fail('aborted', 'Reload the event before cancelling.');
@@ -504,15 +522,17 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
   }
   async function deleteRegistrationEvent(request) {
     if (request.data?.confirmation !== 'DELETE EVENT') fail('invalid-argument', 'Confirm that you want to delete this event.');
-    return db.runTransaction(async tx => {
-      const caller = await actor(request, tx); const event = await readEvent(request.data?.eventId, tx);
+    return transaction(async tx => {
+      const caller = await actor(request, tx); const event = await readEvent(request.data?.eventId, tx, request, true);
       if (!moderates(caller, event)) fail('permission-denied', 'You cannot delete this event.');
       if (event.deletedAt) return { eventId: event.id, revision: event.revision, status: 'cancelled', deleted: true };
       if (request.data.expectedRevision !== event.revision) fail('aborted', 'Reload the event before deleting it.');
       const pending = (await tx.get(pendingRef(event.id))).data();
+      const invited=event.visibility==='invitation-only'?(await tx.get(invitations.listRef(event.id))).data()?.phones || []:[];
       const revision = event.revision + 1; const timestamp = now().toISOString();
       tx.update(eventRef(event.id), { status: 'cancelled', deletedAt: timestamp, deletedBy: caller.uid, revision, reservedPlaces: 0, hasPendingChanges: false });
       tx.delete(pendingRef(event.id));
+      if(event.visibility==='invitation-only'){for(const phone of invited)tx.delete(invitations.indexRef(phone).doc(event.id));tx.delete(invitations.listRef(event.id));}
       if (pending?.privateDetails.posterPath) enqueuePosterCleanup(db, tx, event.id, pending.privateDetails.posterPath, now());
       tx.set(db.collection('registrationChanges').doc(`${event.id}-${revision}`), {
         eventId: event.id, revision, formVersion: event.formVersion, changes: ['cancelled'], createdAt: timestamp, state: 'pending', cursor: null,
@@ -531,9 +551,10 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
       } : { isLive: false };
   async function getRegistrationEvent(request) {
     gate();
-    return db.runTransaction(async tx => {
-      const [caller, event] = await Promise.all([request.auth && request.auth.token?.firebase?.sign_in_provider !== 'anonymous' ? actor(request, tx) : Promise.resolve(null), readEvent(request.data?.eventId, tx)]);
+    return transaction(async tx => {
+      const [caller, event] = await Promise.all([request.auth && request.auth.token?.firebase?.sign_in_provider !== 'anonymous' ? actor(request, tx) : Promise.resolve(null), readEvent(request.data?.eventId, tx, request)]);
       const manager = caller && manages(caller, event);
+      const invitationRights=await invitations.rights(request,event,tx);
       requireVisible(caller,event);
       const cardOnly = request.data?.cardOnly === true;
       const [ownSnap, form, details] = await Promise.all([caller ? tx.get(bookingRef(event.id, caller.uid)) : Promise.resolve(null), cardOnly ? Promise.resolve(null) : tx.get(formRef(event.id)), tx.get(privateRef(event.id))]);
@@ -545,10 +566,10 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
         const result = { event: { ...(await model).publicEvent({ ...event, address: details.data()?.address || '' }),
           ...(await scheduleModel).registrationSchedule(event), ...liveProjection(event), id:event.id, ownerUid:event.ownerUid,
           status:event.status, city:event.city, timeZone:event.timeZone, revision:event.revision, formVersion:event.formVersion,
-          hidden:event.hidden === true, deleted:Boolean(event.deletedAt), submittedByName:await submitterName(tx,event),
+          visibility:event.visibility || 'public', hidden:event.hidden === true, deleted:Boolean(event.deletedAt), submittedByName:await submitterName(tx,event),
           ...(manager ? {registrationCount:event.registrationCount,hasPendingChanges:Boolean(event.hasPendingChanges)} : {}) },
           canManage:Boolean(manager), canTransfer:canTransfer(caller,event), canApprove:Boolean(caller && !event.deletedAt && !event.reviewDecision && (event.status === 'pending' || event.hasPendingChanges) && approves(caller,event)),
-          canRegister:event.status === 'approved' && time < (event.closes || `${event.date}T00:00`),
+          canRegister:invitationRights.participant && event.status === 'approved' && time < (event.closes || `${event.date}T00:00`),
           canEditRegistration:Boolean(registered && event.status === 'approved' && time.slice(0,10) < event.date),
           canCancel:Boolean(registered && (event.status === 'cancelled' || (event.allowCancellation && time.slice(0,10) < event.date))),
           ownRegistration:own ? {status:own.status,revision:own.revision,places:own.places,formVersion:own.formVersion} : null };
@@ -565,11 +586,12 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
       const live = liveProjection(event);
       const result = { event: { ...(await model).publicEvent({ ...event, address: details.data()?.address || '' }), ...schedule, ...live, id: event.id, ownerUid: event.ownerUid, status: event.status, city: event.city, timeZone: event.timeZone, revision: event.revision, formVersion: event.formVersion, allowCancellation: event.allowCancellation === true }, form: form.data(), ownRegistration: own, canManage: Boolean(manager) };
       result.event.hidden = event.hidden === true;
+      result.event.visibility = event.visibility || 'public';
       result.canTransfer = canTransfer(caller,event);
       result.event.deleted = Boolean(event.deletedAt);
       result.event.submittedByName = await submitterName(tx,event);
       result.canApprove = Boolean(caller && !event.deletedAt && !event.reviewDecision && (event.status === 'pending' || pending) && approves(caller, event));
-      result.canRegister = event.status === 'approved' && localMinute(now(), event.timeZone) < (event.closes || `${event.date}T00:00`);
+      result.canRegister = invitationRights.participant && event.status === 'approved' && localMinute(now(), event.timeZone) < (event.closes || `${event.date}T00:00`);
       result.canEditRegistration = Boolean(registered && event.status === 'approved' && localMinute(now(), event.timeZone).slice(0, 10) < event.date);
       result.registrationNeedsReview = Boolean(registered && own.formVersion !== event.formVersion);
       result.canCancel = Boolean(registered && (event.status === 'cancelled' || (event.allowCancellation && localMinute(now(), event.timeZone).slice(0, 10) < event.date)));
@@ -616,7 +638,7 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
   // load full forms, pending drafts or submitted answers while discovering cards.
   async function registrationListPage(request, scope, city, ids) {
     const { normalisePrivateVenue } = await venueModel;
-    return db.runTransaction(async tx => {
+    return transaction(async tx => {
       const signedIn = request.auth && request.auth.token?.firebase?.sign_in_provider !== 'anonymous';
       const caller = signedIn ? await actor(request, tx) : null;
       if (scope !== 'public' && !caller) fail('unauthenticated', 'Sign in to continue.');
@@ -628,6 +650,8 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
       const rows = await Promise.all(snapshots.map(async snapshot => {
         if (!snapshot.exists) return null;
         const event = { ...snapshot.data(), id: snapshot.id };
+        const invitationRights=await invitations.rights(request,event,tx);
+        if(!invitationRights.canView && !(scope==='management'&&invitationRights.canDelete))return null;
         if ((event.deletedAt && scope !== 'attending') || (city && event.city !== city) || (scope === 'mine' && event.ownerUid !== caller.uid)) return null;
         if (scope === 'public' && (event.hidden === true || event.status !== 'approved' || event.date < localMinute(now(), event.timeZone).slice(0, 10))) return null;
         const manager = Boolean(caller && manages(caller, event));
@@ -658,7 +682,7 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
           status: event.status, hidden: event.hidden === true, deleted: Boolean(event.deletedAt), revision: event.revision, formVersion: event.formVersion,
           allowCancellation: event.allowCancellation === true, registrationOnly: true,
           canManage: manager, canApprove, canTransfer:canTransfer(caller,event), isRegistered: registered,
-          canRegister: event.status === 'approved' && localMinute(now(), event.timeZone) < (event.closes || `${event.date}T00:00`),
+          canRegister: invitationRights.participant && event.status === 'approved' && localMinute(now(), event.timeZone) < (event.closes || `${event.date}T00:00`),
           canEditRegistration: Boolean(registered && event.status === 'approved' && localMinute(now(), event.timeZone).slice(0, 10) < event.date),
           ...liveProjection(event),
         };
@@ -698,7 +722,7 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
     return { events: await registrationListPage(request, scope, city, page.docs.map(doc => doc.id)), nextCursor: page.docs.length === 25 ? page.docs.at(-1).id : null };
   }
   async function listEventRegistrations(request) {
-    const caller = await actor(request); const event = await readEvent(request.data?.eventId);
+    const caller = await actor(request); const event = await readEvent(request.data?.eventId, null, request);
     if (!manages(caller, event)) fail('permission-denied', 'Only the organiser or authorised admins may view responses.');
     let query = eventRef(event.id).collection('registrations').orderBy('__name__').limit(50);
     if (request.data.cursor) query = query.startAfter(id(request.data.cursor));
@@ -707,8 +731,8 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
   }
   async function deleteRegistrationAnswers(request) {
     if (request.data?.confirmation !== 'DELETE ANSWERS') fail('invalid-argument', 'Confirm that you want to permanently delete these answers.');
-    return db.runTransaction(async tx => {
-      const caller = await actor(request, tx); const event = await readEvent(request.data?.eventId, tx);
+    return transaction(async tx => {
+      const caller = await actor(request, tx); const event = await readEvent(request.data?.eventId, tx, request);
       if (!manages(caller, event)) fail('permission-denied', 'Only the organiser or authorised admins may delete responses.');
       const ref = bookingRef(event.id, request.data?.registrationId); const snapshot = await tx.get(ref);
       if (!snapshot.exists) fail('not-found', 'Registration not found.');
@@ -728,7 +752,7 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
     });
   }
   async function putRegistrationPoster(request) {
-    const caller = await actor(request); const event = await readEvent(request.data?.eventId);
+    const caller = await actor(request); const event = await readEvent(request.data?.eventId, null, request);
     if (!manages(caller, event)) fail('permission-denied', 'You cannot change this poster.');
     const base64 = request.data.base64; const mime = request.data.mime;
     if (typeof base64 !== 'string' || base64.length > 7 * 1024 * 1024 || !/^[A-Za-z0-9+/]*={0,2}$/.test(base64)) fail('invalid-argument', 'Invalid image.');
@@ -744,8 +768,8 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
     const path = `registration-private/${event.id}/${digest}-${randomUUID()}`;
     // Enforce a per-member budget before writing any bytes. Stale revisions and
     // revoked managers do not consume a slot. Quota + recovery intent are atomic.
-    await db.runTransaction(async tx => {
-      const currentActor = await actor(request, tx); const currentEvent = await readEvent(event.id, tx);
+    await transaction(async tx => {
+      const currentActor = await actor(request, tx); const currentEvent = await readEvent(event.id, tx, request);
       const rateRef = db.collection('registrationUploadLimits').doc(createHash('sha256').update(currentActor.uid).digest('hex'));
       const rate = (await tx.get(rateRef)).data(); const time = now().getTime();
       if (!manages(currentActor, currentEvent)) fail('permission-denied', 'You cannot change this poster.');
@@ -760,8 +784,8 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
     await bucket.file(path).save(bytes, { resumable: false, metadata: { contentType: mime, cacheControl: 'private, no-store' } });
     // Recheck role and revision after upload; never create a public/download-token URL.
     let previousPath; let nextRevision; let nextStatus; let staged = false;
-    try { await db.runTransaction(async tx => {
-      const currentActor = await actor(request, tx); const currentEvent = await readEvent(event.id, tx);
+    try { await transaction(async tx => {
+      const currentActor = await actor(request, tx); const currentEvent = await readEvent(event.id, tx, request);
       const previous = await tx.get(privateRef(event.id));
       const pending = (await tx.get(pendingRef(event.id))).data();
       const form = (await tx.get(formRef(event.id))).data();
@@ -789,8 +813,8 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
     return { uploaded: true, revision: nextRevision, status: nextStatus, hasPendingChanges: staged };
   }
   async function posterAccess(request, staged) {
-    return db.runTransaction(async tx => {
-      const [caller, event] = await Promise.all([actor(request, tx), readEvent(request.data?.eventId, tx)]);
+    return transaction(async tx => {
+      const [caller, event] = await Promise.all([actor(request, tx), readEvent(request.data?.eventId, tx, request)]);
       const manager = manages(caller, event);
       requireVisible(caller,event);
       if (staged && (!manager || event.status !== 'approved' || !event.hasPendingChanges)) fail('permission-denied', 'Only managers can review a pending poster.');
@@ -819,8 +843,8 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
   async function removeRegistrationPoster(request) {
     let previousPath; let nextRevision; let nextStatus; let staged = false;
     const eventId = id(request.data?.eventId);
-    await db.runTransaction(async tx => {
-      const caller = await actor(request, tx); const event = await readEvent(eventId, tx);
+    await transaction(async tx => {
+      const caller = await actor(request, tx); const event = await readEvent(eventId, tx, request);
       requireVisible(caller,event);
       const previous = await tx.get(privateRef(eventId));
       const pending = (await tx.get(pendingRef(eventId))).data();
@@ -856,6 +880,51 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
     await reference.set({ name: name.trim(), purpose: draft.purpose, fields: draft.fields, updatedAt: now().toISOString() });
     return { templateId: reference.id };
   }
+  async function listRegistrationInvitations(request) {
+    const caller=await actor(request);
+    if(!privateEventsEnabled() || !request.app?.appId || !getAuthUser)fail('failed-precondition','Private invitations are not available.');
+    const phone=invitations.normalise((await getAuthUser(caller.uid)).phoneNumber);
+    if(!phone)return {events:[],nextCursor:null};
+    let query=invitations.indexRef(phone).orderBy('__name__').limit(25);
+    if(request.data?.cursor)query=query.startAfter(id(request.data.cursor));
+    const page=await query.get();
+    return {events:await registrationListPage(request,'invited',null,page.docs.map(row=>row.id)),nextCursor:page.docs.length===25?page.docs.at(-1).id:null};
+  }
+  async function getRegistrationInvitees(request) {
+    return transaction(async tx=>{
+      const caller=await actor(request,tx),event=await readEvent(request.data?.eventId,tx,request);
+      if(caller.uid!==event.ownerUid || event.visibility!=='invitation-only')fail('permission-denied','Only the organiser can view the saved invitation list.');
+      const phones=(await tx.get(invitations.listRef(event.id))).data()?.phones || [];
+      return {numbers:phones,revision:event.revision};
+    });
+  }
+  async function addRegistrationInvitees(request) {
+    const added=invitations.numbers(request.data?.numbers);
+    return transaction(async tx=>{
+      const caller=await actor(request,tx),event=await readEvent(request.data?.eventId,tx,request);
+      if(caller.uid!==event.ownerUid || event.visibility!=='invitation-only' || event.deletedAt || event.status==='cancelled')fail('permission-denied','Only the organiser can add invitees to an available event.');
+      if(request.data.expectedRevision!==event.revision)fail('aborted','Reload before adding invitees.');
+      const saved=(await tx.get(invitations.listRef(event.id))).data()?.phones || [],phones=[...new Set([...saved,...added])];
+      if(phones.length>50)fail('resource-exhausted','An event can have at most 50 invited mobile numbers.');
+      const fresh=added.filter(phone=>!saved.includes(phone)),users=await lookupPhoneUsers(fresh);
+      invitations.saveList(tx,event.id,phones,new Map(users.map(user=>[user.phoneNumber,user.uid])),fresh);const revision=event.revision+1;tx.update(eventRef(event.id),{revision});
+      return {numbers:phones,revision};
+    });
+  }
+  async function makeRegistrationEventPublic(request) {
+    if(request.data?.confirmation!=='MAKE PUBLIC')fail('invalid-argument','Confirm making this event public.');
+    return transaction(async tx=>{
+      const caller=await actor(request,tx),event=await readEvent(request.data?.eventId,tx,request);
+      if(caller.uid!==event.ownerUid || event.visibility!=='invitation-only' || event.hidden || event.deletedAt || event.status==='cancelled')fail('permission-denied','Only the organiser can publish an available invitation-only event.');
+      if(request.data.expectedRevision!==event.revision)fail('aborted','Reload before making the event public.');
+      const phones=(await tx.get(invitations.listRef(event.id))).data()?.phones || [],pending=(await tx.get(pendingRef(event.id))).data();
+      const revision=event.revision+1;
+      tx.update(eventRef(event.id),{visibility:'public',revision,updatedAt:now().toISOString()});
+      if(pending)tx.set(pendingRef(event.id),{...pending,event:{...pending.event,visibility:'public'}});
+      for(const phone of phones)tx.delete(invitations.indexRef(phone).doc(event.id));tx.delete(invitations.listRef(event.id));
+      return {eventId:event.id,revision};
+    });
+  }
   async function listRegistrationTemplates(request) {
     const caller = await actor(request);
     let query = db.collection('registrationTemplates').doc(caller.uid).collection('items').orderBy('__name__').limit(50);
@@ -863,6 +932,6 @@ function createRegistrationHandlers({ db, bucket, HttpsError, now = () => new Da
     const snapshot = await query.get();
     return { templates: snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id })), nextCursor: snapshot.docs.length === 50 ? snapshot.docs.at(-1).id : null };
   }
-  return { transferRegistrationEventOwnership, setRegistrationEventVisibility, createRegistrationSeries, saveRegistrationEvent, approveRegistrationEvent, approveRegistrationSeries, reviewRegistrationEvent, submitEventRegistration, submitRegistrationOccurrences, cancelEventRegistration, cancelRegistrationEvent, deleteRegistrationEvent, getRegistrationEvent, listRegistrationEvents, listEventRegistrations, deleteRegistrationAnswers, putRegistrationPoster, getRegistrationPoster, removeRegistrationPoster, saveRegistrationTemplate, listRegistrationTemplates };
+  return { listRegistrationInvitations,getRegistrationInvitees,addRegistrationInvitees,makeRegistrationEventPublic,transferRegistrationEventOwnership, setRegistrationEventVisibility, createRegistrationSeries, saveRegistrationEvent, approveRegistrationEvent, approveRegistrationSeries, reviewRegistrationEvent, submitEventRegistration, submitRegistrationOccurrences, cancelEventRegistration, cancelRegistrationEvent, deleteRegistrationEvent, getRegistrationEvent, listRegistrationEvents, listEventRegistrations, deleteRegistrationAnswers, putRegistrationPoster, getRegistrationPoster, removeRegistrationPoster, saveRegistrationTemplate, listRegistrationTemplates };
 }
 module.exports = { createRegistrationHandlers, localMinute, active, manages, approves };

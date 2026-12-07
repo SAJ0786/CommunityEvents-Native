@@ -109,7 +109,7 @@ export default function HomeFilters({
             options={[
               { value: '', label: 'All' },
               { value: 'centre', label: 'Centre' },
-              { value: 'private', label: 'Private' },
+              { value: 'private', label: 'Personal' },
             ]}
             value={filters.organiser}
             onChange={value => onFilterChange('organiser', value)}

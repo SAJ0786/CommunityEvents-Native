@@ -33,6 +33,7 @@ export default function MyEventsScreen({
   onDeleteSeries,
   deletingSeriesId = '',
   onOpenRegistration,
+  onOpenPrivateEvents,
 }) {
   const [selection,setSelection] = useState(null);
   const [typeSelection, setTypeSelection] = useState(null);
@@ -61,7 +62,7 @@ export default function MyEventsScreen({
       ) : null}
       {(!event.registrationOnly || (selected === 'organising' && event.ownerUid === userUid && !registrationUnavailable(event))) && <View style={styles.visibilityRow}>
         <Text style={[styles.visibilityText, event.hidden ? styles.hiddenText : styles.visibleText]}>
-          {event.registrationOnly ? event.hidden ? 'Hidden · organiser and admins only' : 'Visible to participants' : event.hidden ? 'Hidden from home screen' : 'Visible on home screen'}
+          {event.registrationOnly ? event.hidden ? 'Hidden · organiser access only' : 'Visible to participants' : event.hidden ? 'Hidden from home screen' : 'Visible on home screen'}
         </Text>
         <Pressable
           disabled={visibilityBusyId === event.id}
@@ -136,6 +137,7 @@ export default function MyEventsScreen({
       ListHeaderComponent={(
         <View style={styles.headerContent}>
           <MemberPageHeader title="My Events" subtitle="Events you created and your registrations. Manage your events or open a booking to review it." icon="calendar-check-outline" tone="teal" />
+          {onOpenPrivateEvents && <Pressable accessibilityRole='button' onPress={onOpenPrivateEvents} style={styles.visibilityButton}><Text style={styles.visibilityButtonText}>Invitation-only events I host</Text></Pressable>}
           <View style={styles.typeFilter}><SegmentedControl label="My Events event type" value={registrationOnly ? 'registration' : 'all'} onChange={value => setTypeSelection({uid:userUid,registrationOnly:value === 'registration'})} options={[
             {value:'all',label:'All events',icon:'calendar-month-outline'},
             {value:'registration',label:'Registration only',icon:'clipboard-text-outline'},

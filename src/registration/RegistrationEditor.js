@@ -15,6 +15,7 @@ import { getHijriParts } from '../services/hijri';
 import { getHijriSettings } from '../services/settings';
 import { applyPrayerOffset, calculatePrayerTimes } from '../services/prayerTimes';
 import { getCityDefinition } from '../utils/cities';
+import { PRIVATE_EVENTS_ENABLED } from '../invitations/client';
 
 // No local persistence: private venue and answers must not enter an unencrypted draft cache.
 export default function RegistrationEditor({
@@ -97,7 +98,7 @@ export default function RegistrationEditor({
     {step !== 'event' && <Action onPress={() => setStep('event')}>Edit event details</Action>}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     {step === 'event' && <View>
-      <CreateEventForm registrationMode registrationTitle={draft.title} onRegistrationTitleChange={value => update('title', value)} defaultCity={city} defaultHostName={defaultHostName} defaultHostPhone={defaultHostPhone}
+      <CreateEventForm invitationModeEnabled={PRIVATE_EVENTS_ENABLED && !recurring} registrationMode registrationTitle={draft.title} onRegistrationTitleChange={value => update('title', value)} defaultCity={city} defaultHostName={defaultHostName} defaultHostPhone={defaultHostPhone}
         registrationPosterControl={<EventPosterPicker uri={draft.poster?.uri} hasPoster={hasPoster} privatePoster showChooseButton={false} onChoose={selectPoster} onRemove={draft.poster ? () => update('poster', null) : onRemovePoster} disabled={busy} />}
         initialEvent={normalEventFromRegistrationDraft(draft, eventId)} allowUnchangedSubmit submitting={busy}
         title="Event details" subtitle="Registration event — private venue and poster" submitLabel="Continue to registration settings"
@@ -105,6 +106,7 @@ export default function RegistrationEditor({
     </View>}
     {step === 'settings' && <View style={styles.panel}>
       <Text style={styles.title}>Registration settings</Text>
+      {draft.visibility==='invitation-only' && <Text style={styles.muted}>Invitation-only events use a single date. Each event has its own invitation list.</Text>}
       <Text style={styles.label}>Registration closing date (optional)</Text><NativeDateTimeField accessibilityLabel="Registration closing date" value={draft.closes.slice(0, 10)} onChange={value => update('closes', `${value}T${draft.closes.slice(11) || '18:00'}`)} />
       {closingDateError(draft) ? <Text accessibilityRole="alert" style={styles.error}>{closingDateError(draft)}</Text> : null}
       {draft.closes && <><Text style={styles.label}>Closing time in event city</Text><NativeDateTimeField accessibilityLabel="Registration closing time" mode="time" value={draft.closes.slice(11)} onChange={value => update('closes', `${draft.closes.slice(0, 10)}T${value}`)} /><Action onPress={() => update('closes', '')}>Clear closing date</Action></>}
@@ -112,7 +114,7 @@ export default function RegistrationEditor({
       <Input label="Capacity (places)" value={String(draft.capacity)} keyboardType="number-pad" onChangeText={value => update('capacity', value)} />
       {eventId ? <Text style={styles.muted}>Editing only this occurrence. Other occurrences, bookings and closing dates remain unchanged.</Text> : <View style={styles.group}>
         <Text style={styles.title}>Frequency</Text>
-        <View style={styles.row}><Action onPress={() => setRecurring(false)}>{!recurring ? '✓ ' : ''}One-time</Action><Action onPress={() => setRecurring(true)}>{recurring ? '✓ ' : ''}Recurring</Action></View>
+        <View style={styles.row}><Action onPress={() => setRecurring(false)}>{!recurring ? '✓ ' : ''}One-time</Action><Action disabled={draft.visibility==='invitation-only'} onPress={() => setRecurring(true)}>{recurring ? '✓ ' : ''}Recurring</Action></View>
         {recurring && <>
           <Text style={styles.label}>Repeat calendar</Text>
           <View style={styles.row}>{['gregorian', 'hijri'].map(calendarType => <Action key={calendarType} onPress={() => changeRule({ calendarType })}>{rule.calendarType === calendarType ? '✓ ' : ''}{calendarType === 'hijri' ? 'Hijri' : 'Gregorian'}</Action>)}</View>

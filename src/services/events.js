@@ -177,6 +177,7 @@ export async function attachOrganisationLogosToEvents(events = []) {
 }
 
 export async function createEventSubmission(payload = {}) {
+  if (payload.visibility === 'invitation-only') throw new Error('Private events must use the secure invitation service.');
   const user = await ensureFirebaseSession();
   if (!user || user.isAnonymous) throw new Error('Sign in or create an account to add events.');
   const ref = await addDoc(collection(db, 'events'), {
@@ -196,6 +197,7 @@ export async function createEventSubmission(payload = {}) {
 }
 
 export async function createRecurringEventSeries({ payload = {}, occurrences = [], recurrence = {}, profile = {} }) {
+  if (payload.visibility === 'invitation-only') throw new Error('Private events must use the secure invitation service.');
   const user = await ensureFirebaseSession();
   if (!user || user.isAnonymous) throw new Error('Sign in or create an account to add events.');
   if (!occurrences.length) throw new Error('Please set a valid recurrence schedule.');
@@ -306,6 +308,7 @@ export async function getUserEventSubmissions(uid) {
 }
 
 export async function updateEventSubmission(eventId, payload = {}) {
+  if (payload.visibility === 'invitation-only') throw new Error('A public event cannot be changed to invitation only.');
   if (!eventId) return null;
   const user = auth.currentUser;
   if (!user || user.isAnonymous) throw new Error('Sign in to update this event.');

@@ -16,11 +16,12 @@ ARCHITECTURES = {"armeabi-v7a": (1, 40), "arm64-v8a": (2, 183), "x86": (1, 3), "
 LIBRARIES = ("libreactnative.so", "libhermes.so", "libc++_shared.so")
 
 
-def inspect_bundle(bundle, config, manifest):
+def inspect_bundle(bundle, config, manifest, hermes_library="libhermes.so"):
     errors = []
+    # BundleConfig is proto3: a missing enabled scalar serialises the default false.
     native_config = config.get("optimizations", {}).get("uncompressNativeLibraries", {})
-    if native_config.get("enabled") is not False:
-        errors.append("Bundle must explicitly disable uncompressNativeLibraries (native-library extraction repair).")
+    if native_config.get("enabled", False) is not False:
+        errors.append("Bundle must disable uncompressNativeLibraries (native-library extraction repair).")
     root = ET.fromstring(manifest)
     application = root.find("application")
     if root.get("package") != "info.siza.communityevents.app":
@@ -29,7 +30,7 @@ def inspect_bundle(bundle, config, manifest):
         errors.append("Merged bundle manifest must enable android:extractNativeLibs.")
     with zipfile.ZipFile(bundle) as archive:
         for abi, (elf_class, machine) in ARCHITECTURES.items():
-            for library in LIBRARIES:
+            for library in ("libreactnative.so", hermes_library, "libc++_shared.so"):
                 name = f"base/lib/{abi}/{library}"
                 try:
                     with archive.open(name) as stream:
@@ -47,6 +48,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
     parser.add_argument("--bundletool", type=Path, required=True)
+    parser.add_argument("--hermes-library", choices=["libhermes.so", "libhermesvm.so"], default="libhermes.so", help="Choose the engine library expected by the installed React Native version.")
     args = parser.parse_args()
 
     def dump(kind, *extra):
@@ -60,7 +62,7 @@ def main():
         config = json.loads(dump("config"))
         # Capture the manifest instead of logging it: Maps credentials may be embedded.
         manifest = dump("manifest", "--module=base")
-        errors = inspect_bundle(args.bundle, config, manifest)
+        errors = inspect_bundle(args.bundle, config, manifest, args.hermes_library)
     except (OSError, ValueError, ET.ParseError, zipfile.BadZipFile, subprocess.SubprocessError):
         print("FAIL: package inspection could not complete; check the AAB, bundletool and Java paths.", file=sys.stderr)
         return 1

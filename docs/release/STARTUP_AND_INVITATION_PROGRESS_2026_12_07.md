@@ -1,5 +1,11 @@
 # Coding progress — 7 December 2026
 
+Current continuation: see [Invitation-only events and SDK 27 release record](PRIVATE_EVENTS_AND_SDK27_2026_12_07.md).
+Business verification is now approved. Native/web private-event code and SDK 27
+cloud validation builds have progressed; API sender coexistence/Tech Provider
+onboarding and sending remain pending. Earlier stage descriptions below are
+historical and must not be read as current deployment status.
+
 ## Native startup
 
 Implemented a shared Community Connect Australia branded startup screen using

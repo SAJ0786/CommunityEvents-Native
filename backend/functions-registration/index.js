@@ -12,10 +12,12 @@ const { createRegistrationHandlers } = require('./registration');
 const { createPosterMaintenance } = require('./posterMaintenance');
 const { createAccountCleanup, deleted } = require('./accountCleanup');
 admin.initializeApp();
+const privatePhoneKey=defineSecret('PRIVATE_EVENT_PHONE_KEY');
 const handlers = createRegistrationHandlers({ db: admin.firestore(), bucket: admin.storage().bucket(), HttpsError,
+  getAuthUser:uid=>admin.auth().getUser(uid),lookupPhoneUsers:async phones=>phones.length?(await admin.auth().getUsers(phones.map(phoneNumber=>({phoneNumber})))).users:[],invitationPhoneKeySecret:()=>privatePhoneKey.value(),privateEventsEnabled:()=>process.env.PRIVATE_EVENTS_ENABLED==='true',
   enabled: () => process.env.EVENT_REGISTRATION_ENABLED === 'true' });
 for (const [name, handler] of Object.entries(handlers)) {
-  exports[name] = onCall({ region: 'australia-southeast1', enforceAppCheck: false, maxInstances: 5 }, handler);
+  exports[name] = onCall({ region: 'australia-southeast1', enforceAppCheck: false, maxInstances: 5, secrets:[privatePhoneKey] }, handler);
 }
 // Maintenance remains feature-gated independently from notice delivery.
 const sweepPosters = createPosterMaintenance({ db: admin.firestore(), bucket: admin.storage().bucket(),

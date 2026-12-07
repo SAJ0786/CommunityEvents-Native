@@ -1,4 +1,4 @@
-const { withPodfile, withXcodeProject } = require('@expo/config-plugins');
+const { withPodfile, withXcodeProject } = require('expo/config-plugins');
 
 const DISABLE_SPM_LINE = '$RNFirebaseDisableSPM = true';
 const HAISHINKIT_WORKAROUND_MARKER = '# Community Connect: HaishinKit Xcode 26 workaround';
@@ -6,6 +6,13 @@ const IOS_STREAM_LIFECYCLE_MARKER = '# Community Connect: preserve user-owned iO
 const POST_INSTALL_LINE = 'post_install do |installer|';
 const OBJC_LINKER_FLAG = '"-ObjC"';
 const HAISHINKIT_WORKAROUND = `${POST_INSTALL_LINE}
+    # Community Connect: Xcode 27 AudioNode ownership workaround
+    audio_node = File.join(installer.sandbox.root.to_s, 'HaishinKit', 'Sources', 'IO', 'AudioNode.swift')
+    raise 'HaishinKit AudioNode.swift is missing; review the Xcode 27 audio patch.' unless File.exist?(audio_node)
+    File.chmod(File.stat(audio_node).mode | 0200, audio_node)
+    audio_patch = File.join(__dir__, '..', 'scripts', 'patch-haishinkit-audio.cjs')
+    raise 'HaishinKit audio ownership patch failed.' unless system('node', audio_patch, audio_node)
+
     ${HAISHINKIT_WORKAROUND_MARKER}
     # HaishinKit 1.9.3 crashes the Xcode 26 Swift optimiser, including in
     # per-file mode. Disable optimisation for this legacy pod only.

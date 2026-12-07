@@ -70,15 +70,30 @@ function createPrivateEventAccess({ db, getAuthUser, phoneKeySecret }) {
       tx.get(db.collection('users').doc(context.actorUid)),
       // New confidential records are isolated from the broadly-readable legacy
       // events collection. Never use this as a client-side filter for /events.
-      tx.get(db.collection('invitationOnlyEvents').doc(`${context.kind}:${context.eventId}`)),
-      tx.get(db.collection('whatsappInvitationLists').doc(keyFor(`${context.kind}:${context.eventId}`))),
+      tx.get(db.collection(context.kind==='registration'?'registrationEvents':'invitationOnlyEvents').doc(context.kind==='registration'?context.eventId:`ordinary:${context.eventId}`)),
+      tx.get(db.collection(context.kind==='registration'?'registrationInvitationLists':'whatsappInvitationLists').doc(context.kind==='registration'?context.eventId:keyFor(`ordinary:${context.eventId}`))),
     ]);
-    const value = event.data(), actor = authUser?.uid === context.actorUid ? actorFromRecords(authUser, profile.data()) : null;
+    const stored=event.data();
+    const value = context.kind==='registration' && stored ? {...stored,kind:'registration',eventId:context.eventId,accessVersion:1} : stored;
+    const actor = authUser?.uid === context.actorUid ? actorFromRecords(authUser, profile.data()) : null;
     if (!actor || !value || value.kind !== context.kind || value.eventId !== context.eventId) {
       throw new InvitationError('unavailable', 'Event unavailable.');
     }
-    const rights = privateEventRights({ kind: context.kind, event: value, actor, invitedPhones: list.data()?.phones });
-    return { value, rights };
+    const member=profile.data();
+    if(typeof member.fullName!=='string'||!member.fullName.trim()||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(member.email || '')||typeof member.defaultCity!=='string')throw new InvitationError('unavailable','Complete your member profile before opening invitations.');
+    const {BUNDLED_CITY_CATALOGUE,validateCityCatalogue}=await import('../cityCatalogue.mjs');
+    const saved=(await tx.get(db.collection('settings').doc('cityCatalogue'))).data();
+    const catalogue=saved?validateCityCatalogue(saved):BUNDLED_CITY_CATALOGUE;
+    if(!catalogue?.cities.some(city=>city.id===member.defaultCity&&city.enabled))throw new InvitationError('unavailable','Choose an enabled default city.');
+    const ownerAuth=value.ownerUid===actor.uid?authUser:await getAuthUser(value.ownerUid);
+    const ownerProfile=value.ownerUid===actor.uid?member:(await tx.get(db.collection('users').doc(value.ownerUid))).data();
+    if(!ownerAuth||ownerAuth.uid!==value.ownerUid||!actorFromRecords(ownerAuth,ownerProfile))throw new InvitationError('unavailable','Event unavailable.');
+    const phones=list.data()?.phones || [];
+    const bindingRef=actor.phone && phones.includes(actor.phone)?db.collection(context.kind==='registration'?'registrationInvitees':'privateEventRecipients').doc(keyFor(actor.phone)).collection('events').doc(context.eventId):null;
+    const binding=bindingRef?(await tx.get(bindingRef)).data():null;
+    const invitedPhones=binding?.boundUid && binding.boundUid!==actor.uid?phones.filter(phone=>phone!==actor.phone):phones;
+    const rights = privateEventRights({ kind: context.kind, event: value, actor, invitedPhones });
+    return { value, rights, actor, bindingRef, binding };
   }
   async function checkAccess(tx, context) {
     const { rights } = await read(tx, context);
@@ -94,7 +109,12 @@ function createPrivateEventAccess({ db, getAuthUser, phoneKeySecret }) {
     return { ownerUid: value.ownerUid, organiserType: value.organiserType, visibility: value.visibility,
       available: true, hidden: Boolean(value.hidden), hostName: value.hostName };
   }
-  return { checkAccess, authoriseEvent };
+  async function claimAccess(tx,context) {
+    const {rights,actor,bindingRef,binding}=await read(tx,context);
+    if(!rights.canView)throw new InvitationError('unavailable','Event unavailable.');
+    if(bindingRef&&!binding?.boundUid)tx.set(bindingRef,{eventId:context.eventId,...(context.kind==='ordinary'?{kind:'ordinary'}:{}),boundUid:actor.uid});
+  }
+  return { checkAccess, authoriseEvent, claimAccess };
 }
 
 module.exports = { actorFromRecords, validateVisibility, privateEventRights, createPrivateEventAccess };

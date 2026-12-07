@@ -7,7 +7,7 @@ const active = (profile, uid) => Boolean(profile) && profile.active !== false &&
   && (!profile.migratedToUid || profile.migratedToUid === uid);
 const emptyTotals = () => ({ going: 0, unsure: 0, notGoing: 0 });
 
-function createAttendanceHandlers({ db, HttpsError, enabled = () => false, now = () => new Date() }) {
+function createAttendanceHandlers({ db, HttpsError, enabled = () => false, now = () => new Date(), getAuthUser, phoneKeySecret = () => '' }) {
   const fail = (code, message) => { throw new HttpsError(code, message); };
   const validId = value => typeof value === 'string' && value.length > 0 && value.length <= 200
     && !/[\/\u0000-\u001f]/.test(value) && !['__proto__', 'prototype', 'constructor'].includes(value);
@@ -27,14 +27,20 @@ function createAttendanceHandlers({ db, HttpsError, enabled = () => false, now =
     if (anonymous) return { uid, anonymous, profile: {} };
     const profile = (await tx.get(db.collection('users').doc(uid))).data();
     if (!active(profile, uid)) fail('permission-denied', 'An active account is required.');
-    return { uid, anonymous, profile };
+    return { uid, anonymous, profile, appVerified:Boolean(request.app?.appId) };
   }
-  function access(caller, event, kind) {
+  async function access(caller, event, kind, tx, eventId) {
+    let invitationRights;
+    if(event.visibility==='invitation-only') {
+      if(!getAuthUser || caller.anonymous || !caller.appVerified || !phoneKeySecret())fail('not-found','Event unavailable.');
+      const policy=require('./invitations/access-policy').createPrivateEventAccess({db,getAuthUser,phoneKeySecret:phoneKeySecret()});
+      try{invitationRights=await policy.checkAccess(tx,{actorUid:caller.uid,kind,eventId});}catch{fail('not-found','Event unavailable.');}
+    }
     const owner = kind === 'registration' ? event.ownerUid
       : event.createdByUserId || event.ownerUid || event.createdByUid || event.userId;
     const owns = !caller.anonymous && owner === caller.uid;
     const city = String(event.metroArea || event.city || event.address?.city || 'sydney').toLowerCase();
-    const scope = String(caller.profile.adminCity || caller.profile.defaultCity || '').toLowerCase();
+    const scope = String(event.visibility==='invitation-only' ? caller.profile.adminCity || '' : caller.profile.adminCity || caller.profile.defaultCity || '').toLowerCase();
     const admin = !caller.anonymous && (caller.profile.role === 'superAdmin'
       || caller.profile.role === 'admin' && Boolean(scope) && scope === city);
     if (event.hidden === true && !owns) fail('not-found', 'The organiser has chosen to hide this event.');
@@ -44,7 +50,12 @@ function createAttendanceHandlers({ db, HttpsError, enabled = () => false, now =
       && (kind === 'registration' ? event.status === 'approved' : event.status === 'active');
     if (kind === 'ordinary' && event.status !== 'active' && !owns && !admin) fail('not-found', 'Event unavailable.');
     if (kind === 'registration' && event.status !== 'approved' && event.status !== 'cancelled' && !owns && !admin) fail('not-found', 'Event unavailable.');
-    return { canRespond: Boolean(available), canViewTotals: owns || admin };
+    return { canRespond: Boolean(available && (!invitationRights || invitationRights.canRespond)), canViewTotals: owns || admin };
+  }
+  async function claimPrivate(tx,caller,ref,event) {
+    if(event.visibility!=='invitation-only')return;
+    const policy=require('./invitations/access-policy').createPrivateEventAccess({db,getAuthUser,phoneKeySecret:phoneKeySecret()});
+    await policy.claimAccess(tx,{actorUid:caller.uid,kind:ref.kind,eventId:ref.eventId});
   }
   function totalsFrom(snapshot) {
     const data = snapshot.data() || emptyTotals();
@@ -64,9 +75,10 @@ function createAttendanceHandlers({ db, HttpsError, enabled = () => false, now =
       const caller = await actor(request, tx);
       const event = (await tx.get(ref.event)).data();
       if (!event) fail('not-found', 'Event unavailable.');
-      const rights = access(caller, event, ref.kind);
+      const rights = await access(caller, event, ref.kind, tx, ref.eventId);
       const own = (await tx.get(ownRef(caller.uid, ref.key))).data();
       const totals = rights.canViewTotals ? totalsFrom(await tx.get(ref.totals)) : null;
+      await claimPrivate(tx,caller,ref,event);
       return { ...ownState(own), ...rights, totals };
     });
   }
@@ -81,7 +93,7 @@ function createAttendanceHandlers({ db, HttpsError, enabled = () => false, now =
       const own = ownRef(caller.uid, ref.key);
       const previous = (await tx.get(own)).data();
       // Clearing an existing response remains possible when an event is removed.
-      const rights = event ? access(caller, event, ref.kind) : { canRespond: false, canViewTotals: false };
+      const rights = event ? await access(caller, event, ref.kind, tx, ref.eventId) : { canRespond: false, canViewTotals: false };
       if (response !== null && !rights.canRespond) fail('failed-precondition', 'This event is not accepting attendance responses.');
       const before = ownState(previous);
       if (previous?.requestId === requestId || before.response === response) return { ...before, ...rights };
@@ -94,6 +106,7 @@ function createAttendanceHandlers({ db, HttpsError, enabled = () => false, now =
       if (response) totals[response]++;
       const revision = before.revision + 1;
       const updatedAt = now().toISOString();
+      if(event)await claimPrivate(tx,caller,ref,event);
       tx.set(ref.totals, { ...totals, updatedAt });
       // Keep a cleared response's revision so a stale device cannot recreate it.
       tx.set(own, { kind: ref.kind, eventId: ref.eventId, response, revision, requestId, updatedAt });
@@ -123,9 +136,10 @@ function createAttendanceHandlers({ db, HttpsError, enabled = () => false, now =
 function register() {
   const admin = require('firebase-admin');
   const { onCall, HttpsError } = require('firebase-functions/v2/https');
-  const handlers = createAttendanceHandlers({ db: admin.firestore(), HttpsError,
+  const phoneKey=require('firebase-functions/params').defineSecret('PRIVATE_EVENT_PHONE_KEY');
+  const handlers = createAttendanceHandlers({ db: admin.firestore(), HttpsError, getAuthUser:uid=>admin.auth().getUser(uid),phoneKeySecret:()=>phoneKey.value(),
     enabled: () => process.env.EVENT_ATTENDANCE_ENABLED === 'true' });
-  const options = { region: 'australia-southeast1', maxInstances: 5, enforceAppCheck: false };
+  const options = { region: 'australia-southeast1', maxInstances: 5, enforceAppCheck: false, secrets:[phoneKey] };
   return {
     getEventAttendance: onCall(options, handlers.getEventAttendance),
     setEventAttendance: onCall(options, handlers.setEventAttendance),

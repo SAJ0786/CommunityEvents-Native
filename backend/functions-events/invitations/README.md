@@ -1,11 +1,19 @@
 # Meta invitation integration — prepared, not activated
 
-The user selected direct Meta WhatsApp API on 6 December 2026. These server-only
-modules are the first integration stage, shared by future native and web flows.
-They are intentionally not imported/exported by email-entrypoints.js. They have
-no production endpoint, worker trigger, scheduler or credentials. Do not enable
-them merely because account setup is complete.
+The user selected direct Meta WhatsApp API on 6 December 2026. On 7 December,
+private-event CRUD, access checks and retention were registered through
+register-private.js, behind PRIVATE_EVENTS_ENABLED=false by default. These
+exports are source changes only: they have not been deployed or activated.
 
+Meta transport, send handlers, delivery workers and webhook factories remain
+unregistered and disabled. Creating an invitation list sends no messages.
+Business verification is now approved; the real sender's coexistence/API
+connection and Tech Provider/App Review remain unconfirmed or incomplete.
+
+- private-events.js: confidential ordinary event CRUD, verified member/phone ACL,
+  UID-bound mobile indexes, owner-only changes, attendance and 50-number limit.
+- register-private.js: App Check callables and a gated cleanup scheduler.
+- cleanup-private.js: bounded, retryable event/account/90-day retention cleanup.
 - meta-client.js: Node 22 fetch adapter, approved template, strict AU mobiles,
   fixed Meta endpoint, bounded request timeout, redacted outcome classification,
   raw-body webhook signature verification.
@@ -29,14 +37,16 @@ available, hidden, hostName. The service additionally requires current ownership
 personal/private organiser type, invitation-only visibility and availability.
 No implicit admin override permits sending as another organiser.
 
-The hook is prepared in createPrivateEventAccess, targeting a new server-only
-invitationOnlyEvents/{kind:eventId} store (accessVersion=1). It is NOT wired to
-production. Private creation/storage writers, ACL enforcement,
-admin moderation and owner-only hidden access must still be integrated across
-ordinary/registration readers, cards, search, calendar, posters and notification
-links. Existing organiserType=private means personal organiser, not secret event.
-Never create confidential invitation-only events in the currently broadly
-readable ordinary events collection while that migration is pending.
+The access hook reads ordinary events from invitationOnlyEvents/ordinary:{id}
+and registration events from registrationEvents/{id}, with separate server-only
+invitation lists and UID-bound indexes. Confidential ordinary records never
+enter /events unless the organiser explicitly publishes them. Native/web
+screens, registration ACL and calendar/reminder/stream guards are implemented
+behind default-off client/server gates. Existing organiserType=private means
+personal organiser, not confidential visibility.
+
+See docs/release/PRIVATE_EVENTS_AND_SDK27_2026_12_07.md for activation order,
+validation evidence, deliberate first-version limits and remaining release gates.
 
 Persist only selected AU numbers, deduplicated and normalised, max 50 per event.
 List creation/additions do not send. queue() accepts only event context, reads
@@ -50,8 +60,9 @@ whatsappInvitationOutbox and whatsappInvitationConsent. Current rules deny
 unknown collections; retain direct-client denial when integrating. Any host
 status/list view must be a separately authorised callable, never a public
 collection read. The prepared handler returns at most 50 safe status rows to the
-current owner, excluding provider payloads and consent evidence. Add
-retention/account deletion cleanup before activation.
+current owner, excluding provider payloads and consent evidence. Ordinary-event retention/account closure cleanup is implemented; registration
+invitation-list retention and messaging evidence/outbox cleanup still need their
+release lifecycle policy completed before activation.
 
 Consent entries are server-authored evidence records with allowed=true,
 scope=event-invitations, recordedAt (epoch milliseconds), evidenceId and optional

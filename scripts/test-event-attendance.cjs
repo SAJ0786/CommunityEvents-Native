@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const babel = require('@babel/core');
 const { createAttendanceHandlers } = require('../backend/functions-events/event-attendance');
 class HttpsError extends Error { constructor(code,message) { super(message); this.code=code; } }
-function fixture() {
+function fixture(options = {}) {
   const data = new Map();
   let serial = Promise.resolve();
   const ref = key => ({ key, doc:id=>ref(key+'/'+id), collection:id=>ref(key+'/'+id),
@@ -23,7 +23,7 @@ function fixture() {
   data.set('events/e',{status:'active',createdByUserId:'host',metroArea:'sydney'});
   data.set('registrationEvents/e',{status:'approved',ownerUid:'host',city:'sydney'});
   for(const [uid,profile] of Object.entries({host:{role:'user'},user:{role:'user'},admin:{role:'admin',adminCity:'sydney'},other:{role:'admin',adminCity:'melbourne'},super:{role:'superAdmin'}}))data.set('users/'+uid,profile);
-  const api=createAttendanceHandlers({db,HttpsError,enabled:()=>true});
+  const api=createAttendanceHandlers({db,HttpsError,enabled:()=>true,...options});
   const request=(uid,values={})=>({auth:{uid,token:{firebase:{sign_in_provider:uid.startsWith('guest')?'anonymous':'phone'}}},data:{kind:'ordinary',eventId:'e',...values}});
   const set=(uid,response,expectedRevision=0,extra={})=>api.setEventAttendance(request(uid,{response,expectedRevision,requestId:`request-${uid}-${expectedRevision}`, ...extra}));
   return {data,db,api,request,set};
@@ -168,4 +168,29 @@ test('web and native share the same choice/store contract and private rules',()=
    const rules=fs.readFileSync(file,'utf8');assert.match(rules,/match \/eventAttendanceMembers\/\{uid\}\/responses\/\{eventKey\} \{\s*allow read: if signedIn\(\) && request.auth.uid == uid;\s*allow write: if false;/);
    assert.match(rules,/match \/eventAttendanceTotals\/\{eventKey\} \{\s*allow read, write: if false;/);
  }
+});
+
+test('private registration attendance requires App Check, binds verified invitees and rejects reassigned numbers', async () => {
+  const { createHmac } = require('node:crypto');
+  const phone = '+61412345678', secret = 'attendance-fixture-only-secret-1234567890';
+  const f = fixture({ getAuthUser: async uid => ({ uid, phoneNumber: phone }), phoneKeySecret: () => secret });
+  f.data.set('registrationEvents/e', { ...f.data.get('registrationEvents/e'), visibility: 'invitation-only', organiserType: 'personal' });
+  f.data.set('registrationInvitationLists/e', { phones: [phone] });
+  for (const profile of f.data.values()) if (profile.role) Object.assign(profile, { fullName:'Synthetic Member', email:'member@example.invalid', defaultCity:'sydney' });
+  const request = uid => ({ ...f.request(uid, { kind: 'registration' }), app: { appId: 'verified-test-app' } });
+  await assert.rejects(f.api.getEventAttendance(f.request('user', { kind: 'registration' })), { code: 'not-found' });
+  const result = await f.api.getEventAttendance(request('user'));
+  assert.equal(result.canRespond, true); assert.equal(result.totals, null);
+  const key = createHmac('sha256', secret).update(phone).digest('hex');
+  assert.equal(f.data.get(`registrationInvitees/${key}/events/e`).boundUid, 'user');
+  await f.api.setEventAttendance({ ...request('user'), data: { ...request('user').data, response: 'going', expectedRevision: 0, requestId: 'private-going' } });
+  await assert.rejects(f.api.getEventAttendance(request('other')), { code: 'not-found' });
+  assert.equal(f.data.get('eventAttendanceTotals/registration:e').going, 1);
+  assert.equal((await f.api.getEventAttendance(request('host'))).totals.going, 1);
+  // An invited admin's editable city is not an administrative scope grant.
+  f.data.set('users/unscope', { role:'admin', defaultCity:'sydney', fullName:'Member', email:'member@example.invalid' });
+  f.data.delete(`registrationInvitees/${key}/events/e`);
+  assert.equal((await f.api.getEventAttendance(request('unscope'))).totals, null);
+  f.data.get('users/host').isActive=false;
+  await assert.rejects(f.api.getEventAttendance(request('user')), { code:'not-found' });
 });

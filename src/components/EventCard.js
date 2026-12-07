@@ -29,7 +29,7 @@ function dateChip(dateValue) {
 
 function organiserBadge(event) {
   if (event.organiserType === 'private' || event.organisationType === 'private') {
-    return { label: 'Private', backgroundColor: colors.background, color: colors.neutralStrong };
+    return { label: 'Personal', backgroundColor: colors.background, color: colors.neutralStrong };
   }
   const type = String(event.organisationType || event.organiserCategory || 'centre').toLowerCase() === 'org'
     ? 'org'

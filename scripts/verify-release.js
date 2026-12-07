@@ -134,11 +134,14 @@ if (production?.env?.FIREBASE_APP_CHECK_DEBUG_TOKEN ||
     production?.env?.IOS_GOOGLE_SERVICES_FILE) {
   throw new Error('Production must use the checked-in store identity and Firebase file, with no tester overrides or App Check debug token.');
 }
-const requiredIosImage = 'macos-sequoia-15.6-xcode-26.0';
+if (packageJson.dependencies.expo !== '~57.0.34' || packageJson.dependencies['react-native'] !== '0.86.3' || buildProperties[1].ios.enableSceneSupport !== true || buildProperties[1].ios.deploymentTarget !== '16.4') {
+  throw new Error('The iOS 27 build requires Expo SDK 57, React Native 0.86.3, scene lifecycle support and iOS 16.4 minimum.');
+}
+const requiredIosImage = 'macos-tahoe-26.6-xcode-27.0';
 if (production?.ios?.image !== requiredIosImage ||
     eas.build?.['ios-simulator']?.ios?.image !== requiredIosImage ||
     eas.build?.['ios-personal-testflight']?.ios?.image !== requiredIosImage) {
-  throw new Error('iOS builds must use the pinned Xcode 26.0 image required by the current livestream dependency.');
+  throw new Error('iOS builds must use the pinned Xcode 27.0 image with the SDK 57 scene lifecycle.');
 }
 if (!production?.autoIncrement) throw new Error('Production build numbers must auto-increment.');
 
@@ -227,4 +230,4 @@ const colorType = png[25];
 if (width !== 1024 || height !== 1024) throw new Error(`Store icon must be 1024x1024, found ${width}x${height}.`);
 if (colorType === 4 || colorType === 6) throw new Error('Store icon contains an alpha channel; iOS icons must be opaque.');
 
-console.log('Release configuration check passed: v2.1.2/build baseline 63, registration-only tester profiles, existing store identities, production Firebase/App Check settings, canonical SIZA.info legal links, API 36, device-tested maps dependency, stable Android RootEncoder streaming, native iOS sample-buffer PiP with user-owned RTMP lifecycle, static iOS frameworks with Firebase CocoaPods, api.video/HaishinKit Xcode 26 compatibility fixes, pinned Xcode 26.0/iOS 26 SDK image, and opaque 1024px icon verified.');
+console.log('Release configuration check passed: v2.1.2/build baseline 63, registration-only tester profiles, existing store identities, production Firebase/App Check settings, canonical SIZA.info legal links, API 36, device-tested maps dependency, stable Android RootEncoder streaming, native iOS sample-buffer PiP with user-owned RTMP lifecycle, static iOS frameworks with Firebase CocoaPods, api.video/HaishinKit Xcode 26 compatibility fixes, pinned Xcode 27.0/iOS 27 SDK image, and opaque 1024px icon verified.');

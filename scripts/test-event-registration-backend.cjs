@@ -6,7 +6,7 @@ const { createChangeNotifications } = require('../backend/functions-registration
 const { createNotificationTransport } = require('../backend/functions-registration/notificationTransport');
 const { createAccountCleanup } = require('../backend/functions-registration/accountCleanup');
 class HttpsError extends Error { constructor(code, message) { super(message); this.code = code; } }
-function fixture() {
+function fixture(options = {}) {
   const records = new Map(); const reads=[]; let sequence = 0; let queue = Promise.resolve();
   const files = new Map(); let onDownload; let onDelete; let onSave;
   let clock = Date.parse('2026-11-01T00:00:00Z');
@@ -37,8 +37,8 @@ function fixture() {
     });
     queue = promise.catch(() => {}); return promise;
   } };
-  for (const [uid, role, city] of [['host','user','sydney'], ['member','user','sydney'], ['other','user','sydney'], ['admin','admin','sydney'], ['wrongadmin','admin','perth'], ['super','superAdmin','perth']]) records.set(`users/${uid}`, { fullName: 'Test User', email: 'test@example.com', isActive: true, accountStatus: 'active', role, adminCity: city });
-  const handlers = createRegistrationHandlers({ db, bucket, HttpsError, now: () => new Date(clock), enabled: () => true });
+  for (const [uid, role, city] of [['host','user','sydney'], ['member','user','sydney'], ['other','user','sydney'], ['admin','admin','sydney'], ['wrongadmin','admin','perth'], ['super','superAdmin','perth']]) records.set(`users/${uid}`, { fullName: 'Test User', email: 'test@example.com', isActive: true, accountStatus: 'active', defaultCity:city, role, adminCity: city });
+  const handlers = createRegistrationHandlers({ db, bucket, HttpsError, now: () => new Date(clock), enabled: () => true, ...options });
   const sweep = createPosterMaintenance({ db, bucket, now: () => new Date(clock), enabled: () => true });
   const request = (uid, data) => ({ auth: uid ? { uid, token: { firebase: { sign_in_provider: 'phone' } } } : null, data });
   const draft = { title: 'Synthetic event', eventType: 'Custom', customEventType: 'Workshop', city: 'sydney', date: '2026-12-01', suburb: 'Parramatta', address: '1 Synthetic Lane', notes: 'Public notes', capacity: 3, closes: '2026-11-30T18:00', allowCancellation: true, purpose: 'Arrange attendance', fields: [{ id: 'name', type: 'text', label: 'Name', required: true, options: [], description: '' }, { id: 'consent', type: 'consent', label: 'I agree', terms: 'Arrive on time', required: true, options: [], description: '' }] };
@@ -1215,4 +1215,61 @@ test('admin ownership retains access to their own hidden event',async()=>{
  assert.equal((await f.handlers.getRegistrationEvent(f.request('super',{eventId:event.eventId}))).canManage,true);
  await f.handlers.setRegistrationEventVisibility(f.request('super',{eventId:event.eventId,expectedRevision:2,hidden:false}));
  assert.equal(f.records.get(`registrationEvents/${event.eventId}`).hidden,false);
+});
+
+
+test('invitation-only registration enforces verified phone access on cards, forms, bookings and posters',async()=>{
+  const f=fixture({privateEventsEnabled:()=>true,invitationPhoneKeySecret:()=> 'fixture-private-registration-key-123456789',getAuthUser:async uid=>({uid,phoneNumber:uid==='member'?'+61422222222':'+61411111111'})});
+  const request=(uid,data)=>({...f.request(uid,data),app:{appId:'verified-test'}});
+  const saved=await f.handlers.saveRegistrationEvent(request('host',{city:'sydney',createKey:'private-one',draft:{...f.draft,organiserType:'private',visibility:'invitation-only',invitedNumbers:['0422222222']}}));
+  await f.handlers.approveRegistrationEvent(request('super',{eventId:saved.eventId,expectedRevision:1}));
+  const id=saved.eventId;
+  for(const uid of [null,'other']){
+    await assert.rejects(f.handlers.getRegistrationEvent(request(uid,{eventId:id})),{code:'not-found'});
+    await assert.rejects(f.handlers.getRegistrationPoster(request(uid,{eventId:id})),error=>['not-found','permission-denied','unauthenticated'].includes(error.code));
+    assert.equal((await f.handlers.listRegistrationEvents(request(uid,{scope:'public',city:'sydney'}))).events.length,0);
+  }
+  assert.equal((await f.handlers.getRegistrationEvent(request('member',{eventId:id}))).canRegister,true);
+  assert.equal((await f.handlers.getRegistrationEvent(request('super',{eventId:id}))).canRegister,false);
+  await assert.rejects(f.handlers.submitEventRegistration(request('super',{eventId:id,formVersion:1,requestId:'forged',places:1,answers:{name:'Test',consent:true}})),{code:'permission-denied'});
+  await assert.rejects(f.handlers.getRegistrationInvitees(request('super',{eventId:id})),{code:'permission-denied'});
+  assert.equal((await f.handlers.listRegistrationInvitations(request('member',{}))).events.length,1);
+  const latest=await f.handlers.getRegistrationEvent(request('host',{eventId:id}));
+  await f.handlers.setRegistrationEventVisibility(request('host',{eventId:id,expectedRevision:latest.event.revision,hidden:true}));
+  await assert.rejects(f.handlers.getRegistrationEvent(request('super',{eventId:id})),{code:'not-found'});
+});
+
+test('registration invitations allow additions and explicit owner publication; public records cannot become private',async()=>{
+  const f=fixture({privateEventsEnabled:()=>true,invitationPhoneKeySecret:()=> 'fixture-private-registration-key-123456789',getAuthUser:async uid=>({uid,phoneNumber:'+61422222222'})});
+  const request=(uid,data)=>({...f.request(uid,data),app:{appId:'verified-test'}});
+  const saved=await f.handlers.saveRegistrationEvent(request('host',{city:'sydney',createKey:'private-one',draft:{...f.draft,organiserType:'private',visibility:'invitation-only',invitedNumbers:['0422222222']}}));
+  assert.equal((await f.handlers.addRegistrationInvitees(request('host',{eventId:saved.eventId,expectedRevision:1,numbers:['0433333333']}))).numbers.length,2);
+  await assert.rejects(f.handlers.makeRegistrationEventPublic(request('super',{eventId:saved.eventId,expectedRevision:2,confirmation:'MAKE PUBLIC'})),{code:'permission-denied'});
+  await f.handlers.makeRegistrationEventPublic(request('host',{eventId:saved.eventId,expectedRevision:2,confirmation:'MAKE PUBLIC'}));
+  await assert.rejects(f.handlers.saveRegistrationEvent(request('host',{eventId:saved.eventId,city:'sydney',expectedRevision:3,draft:{...f.draft,organiserType:'private',visibility:'invitation-only',invitedNumbers:['0422222222']}})),{code:'failed-precondition'});
+});
+
+
+test('private registration binds a phone to its verified account and additions cannot clear that binding',async()=>{
+ let reassigned=false;
+ const f=fixture({privateEventsEnabled:()=>true,invitationPhoneKeySecret:()=> 'fixture-private-registration-key-123456789',getAuthUser:async uid=>({uid,phoneNumber:uid===(reassigned?'other':'member')?'+61422222222':'+61411111111'})});
+ const request=(uid,data)=>({...f.request(uid,data),app:{appId:'verified-test'}});
+ const saved=await f.handlers.saveRegistrationEvent(request('host',{city:'sydney',createKey:'private-binding',draft:{...f.draft,organiserType:'private',visibility:'invitation-only',invitedNumbers:['0422222222']}}));
+ await f.handlers.approveRegistrationEvent(request('super',{eventId:saved.eventId,expectedRevision:1}));
+ await f.handlers.getRegistrationEvent(request('member',{eventId:saved.eventId}));
+ reassigned=true;
+ await assert.rejects(f.handlers.getRegistrationEvent(request('other',{eventId:saved.eventId})),{code:'not-found'});
+ const latest=await f.handlers.getRegistrationEvent(request('host',{eventId:saved.eventId}));
+ await f.handlers.addRegistrationInvitees(request('host',{eventId:saved.eventId,expectedRevision:latest.event.revision,numbers:['0422222222','0444444444']}));
+ await assert.rejects(f.handlers.getRegistrationEvent(request('other',{eventId:saved.eventId})),{code:'not-found'});
+});
+
+test('private registration owner closure revokes guest access before asynchronous cleanup',async()=>{
+ const f=fixture({privateEventsEnabled:()=>true,invitationPhoneKeySecret:()=> 'fixture-private-registration-key-123456789',getAuthUser:async uid=>({uid,phoneNumber:uid==='member'?'+61422222222':'+61411111111'})});
+ const request=(uid,data)=>({...f.request(uid,data),app:{appId:'verified-test'}});
+ const saved=await f.handlers.saveRegistrationEvent(request('host',{city:'sydney',createKey:'private-closure',draft:{...f.draft,organiserType:'private',visibility:'invitation-only',invitedNumbers:['0422222222']}}));
+ await f.handlers.approveRegistrationEvent(request('super',{eventId:saved.eventId,expectedRevision:1}));
+ assert.ok((await f.handlers.getRegistrationEvent(request('member',{eventId:saved.eventId}))).event);
+ f.records.get('users/host').accountDeletedAt='2026-12-07';
+ await assert.rejects(f.handlers.getRegistrationEvent(request('member',{eventId:saved.eventId})),{code:'not-found'});
 });
