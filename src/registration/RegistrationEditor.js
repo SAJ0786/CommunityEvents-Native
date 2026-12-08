@@ -15,7 +15,7 @@ import { getHijriParts } from '../services/hijri';
 import { getHijriSettings } from '../services/settings';
 import { applyPrayerOffset, calculatePrayerTimes } from '../services/prayerTimes';
 import { getCityDefinition } from '../utils/cities';
-import { PRIVATE_EVENTS_ENABLED } from '../invitations/client';
+import { PRIVATE_REGISTRATION_EVENTS_ENABLED } from '../invitations/client';
 
 // No local persistence: private venue and answers must not enter an unencrypted draft cache.
 export default function RegistrationEditor({
@@ -98,7 +98,7 @@ export default function RegistrationEditor({
     {step !== 'event' && <Action onPress={() => setStep('event')}>Edit event details</Action>}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     {step === 'event' && <View>
-      <CreateEventForm invitationModeEnabled={PRIVATE_EVENTS_ENABLED && !recurring} registrationMode registrationTitle={draft.title} onRegistrationTitleChange={value => update('title', value)} defaultCity={city} defaultHostName={defaultHostName} defaultHostPhone={defaultHostPhone}
+      <CreateEventForm invitationModeEnabled={PRIVATE_REGISTRATION_EVENTS_ENABLED && !recurring} registrationMode registrationTitle={draft.title} onRegistrationTitleChange={value => update('title', value)} defaultCity={city} defaultHostName={defaultHostName} defaultHostPhone={defaultHostPhone}
         registrationPosterControl={<EventPosterPicker uri={draft.poster?.uri} hasPoster={hasPoster} privatePoster showChooseButton={false} onChoose={selectPoster} onRemove={draft.poster ? () => update('poster', null) : onRemovePoster} disabled={busy} />}
         initialEvent={normalEventFromRegistrationDraft(draft, eventId)} allowUnchangedSubmit submitting={busy}
         title="Event details" subtitle="Registration event — private venue and poster" submitLabel="Continue to registration settings"

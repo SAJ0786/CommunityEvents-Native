@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { privateEvents } from './client';
+import { privateEvents, PRIVATE_REGISTRATION_EVENTS_ENABLED } from './client';
 import { firebaseRegistration } from '../registration/firebaseRegistration';
 import InviteePicker from './InviteePicker';
+import { invitationDeliveryStatus } from './deliveryStatus';
 import { colors, radius, spacing } from '../theme';
 
 const responses=[['going','👍','Going'],['unsure','🤔','Not sure'],['notGoing','👎','Not going']];
@@ -10,6 +11,7 @@ function Action({children,onPress,disabled}){return <Pressable accessibilityRole
 export default function PrivateEventsScreen({ initialEventId=null, initialScope='invited', profile, onBack, onEdit, onPublished, onOpenRegistration }) {
   const [scope,setScope]=useState(initialScope),[rows,setRows]=useState([]),[cursor,setCursor]=useState(null),[eventId,setEventId]=useState(initialEventId),[detail,setDetail]=useState(null),[numbers,setNumbers]=useState([]),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const generation=useRef(0),mounted=useRef(true);
+  const [delivery,setDelivery]=useState(null),[deliveryError,setDeliveryError]=useState('');
   const load=useCallback(async (more=false)=>{
     const current=++generation.current;setError('');setBusy(true);
     try{
@@ -19,6 +21,18 @@ export default function PrivateEventsScreen({ initialEventId=null, initialScope=
     finally{if(mounted.current && current===generation.current)setBusy(false);}
   },[eventId,scope,cursor]);
   const loadRef=useRef(load);loadRef.current=load;
+  useEffect(()=>{
+    if(!eventId||!detail?.rights.canManage){setDelivery(null);setDeliveryError('');return undefined;}
+    let active=true,pending=false;
+    const refresh=async()=>{
+      if(pending||AppState.currentState!=='active')return;pending=true;
+      try{const result=await privateEvents.status(eventId);if(active&&AppState.currentState==='active'){setDelivery(result);setDeliveryError('');}}
+      catch{if(active&&AppState.currentState==='active')setDeliveryError('Delivery status is temporarily unavailable.');}
+      finally{pending=false;}
+    };
+    void refresh();const timer=setInterval(()=>{void refresh();},30000);
+    return()=>{active=false;clearInterval(timer);};
+  },[eventId,detail?.rights.canManage]);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;generation.current++;};},[]);
   useEffect(()=>{setDetail(null);setRows([]);setCursor(null);void loadRef.current();},[eventId,scope]);
   useEffect(()=>{const sub=AppState.addEventListener('change',state=>{if(state==='background'){generation.current++;setDetail(null);setRows([]);}if(state==='active'){setDetail(null);void loadRef.current();}});return()=>sub.remove();},[]);
@@ -37,7 +51,7 @@ export default function PrivateEventsScreen({ initialEventId=null, initialScope=
     {error?<Text accessibilityRole="alert" style={styles.error}>{error}</Text>:null}
     {busy?<ActivityIndicator color={colors.teal}/>:null}
     {!eventId && <>
-      <View style={styles.row}>{[['invited','Invited'],['registration','Registration invitations'],['mine','Hosting'],...(['admin','superAdmin'].includes(profile?.role)?[['management','Admin management']]:[])].map(([value,label])=><Action key={value} onPress={()=>setScope(value)} disabled={busy}>{scope===value?'✓ ':''}{label}</Action>)}</View>
+      <View style={styles.row}>{[['invited','Invited'],...(PRIVATE_REGISTRATION_EVENTS_ENABLED?[['registration','Registration invitations']]:[]),['mine','Hosting'],...(['admin','superAdmin'].includes(profile?.role)?[['management','Admin management']]:[])].map(([value,label])=><Action key={value} onPress={()=>setScope(value)} disabled={busy}>{scope===value?'✓ ':''}{label}</Action>)}</View>
       {rows.map(row=><View style={styles.card} key={row.id}>
         <Text style={styles.title}>{row.title || row.eventTypeDisplay || row.eventType} {row.hostName?`· ${row.hostName}`:''}</Text><Text style={styles.text}>{row.eventDate || row.date} {row.startTime || ''}</Text>
         <Text style={styles.muted}>{row.hidden?'Hidden · organiser access only':'Invitation only'}</Text>
@@ -58,6 +72,14 @@ export default function PrivateEventsScreen({ initialEventId=null, initialScope=
         <InviteePicker value={numbers} onChange={setNumbers} locked={detail.numbers} disabled={busy}/>
         <Action disabled={busy || numbers.length===detail.numbers.length} onPress={()=>act(()=>privateEvents.add(event.id,event.revision,numbers.filter(phone=>!detail.numbers.includes(phone))))}>Save additional invitees</Action>
         <Text style={styles.muted}>WhatsApp invitations will be enabled after the Meta setup is finalised. No message is sent when saving invitees.</Text>
+        <Text style={styles.title}>WhatsApp delivery</Text>
+        <Text style={styles.muted}>API invitations only. Read status depends on the guest’s read receipts. Manual WhatsApp shares cannot be tracked here. These statuses are separate from attendance responses.</Text>
+        {deliveryError?<Text accessibilityRole="alert" style={styles.error}>{deliveryError}</Text>:null}
+        {delivery?.invitations.map(row=>{const status=invitationDeliveryStatus(row);return <View key={row.phone}>
+          <Text style={styles.text}>{row.phone} · {status.label}</Text>
+          <Text style={styles.muted}>Delivered: {status.deliveredLabel} · Read: {status.readLabel}</Text>
+        </View>;})}
+        {!delivery&&!deliveryError?<Text style={styles.muted}>Loading delivery status…</Text>:null}
         <Action disabled={busy} onPress={()=>act(()=>privateEvents.change(event.id,event.revision,event.hidden?'restore':'hide'))}>{event.hidden?'Restore event':'Hide event'}</Action>
         <Action disabled={busy || event.hidden} onPress={()=>confirm('publish')}>Make public</Action><Action disabled={busy} onPress={()=>confirm('delete')}>Delete event</Action>
       </>}

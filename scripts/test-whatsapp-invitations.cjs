@@ -8,6 +8,7 @@ const { createMetaWebhook } = require('../backend/functions-events/invitations/w
 const { createPrivateEventAccess } = require('../backend/functions-events/invitations/access-policy');
 const { CONSENT_VERSION } = require('../backend/functions-events/invitations/consent');
 const { createOptOutHandler } = require('../backend/functions-events/invitations/opt-out');
+const { createInvitationStatus } = require('../backend/functions-events/invitations/status');
 const limits = { currency:'AUD',maxGlobalMessagesPerDay:100,maxHostMessagesPerDay:50,
   maxGlobalMinorPerDay:10000,maxHostMinorPerDay:5000,reservationMinorPerMessage:100 };
 const phone = '+61412345678';
@@ -299,6 +300,32 @@ test('malformed signed webhook collections and oversized bodies are rejected bef
   }
   assert.equal((await f.run({padding:'x'.repeat(1048576)})).code,413);
   assert.equal(f.statuses.length,0);assert.equal(f.optouts.length,0);
+});
+
+test('host status follows correlated delivered/read callbacks without granting attendee-list access to guests', async () => {
+  const f=fixture(),secret='test-key-never-use-in-production-123456789';
+  let owner=true;
+  const read=createInvitationStatus({db:f.db,phoneKeySecret:secret,access:{checkAccess:async()=>({canManage:owner})}});
+  await f.service.addInvitees(context,[phone]);
+  assert.equal((await read(context)).invitations[0].state,'not-queued');
+  f.consent(phone);await f.service.queue(context);await f.service.deliver(f.jobId());
+  for(const state of ['delivered','read']){
+    await f.service.applyStatus({biz_opaque_callback_data:f.jobId(),recipient_id:phone.slice(1),id:'wamid.test',status:state});
+    const result=await read(context);assert.equal(result.invitations[0].state,state);
+    assert.deepEqual(Object.keys(result.invitations[0]).sort(),['deliveredAt','phone','readAt','state','updatedAt']);
+  }
+  owner=false;await assert.rejects(read(context),{code:'unauthorised'});
+});
+
+test('delivery labels never treat accepted/sent as delivered or missing read receipts as unread', async()=>{
+  const fs=require('node:fs'),path=require('node:path');
+  const module=await import('data:text/javascript;base64,'+Buffer.from(fs.readFileSync(path.join(__dirname,'../src/invitations/deliveryStatus.js'),'utf8')).toString('base64'));
+  for(const state of ['accepted','sent','failed','review-required']){
+    const value=module.invitationDeliveryStatus({state});assert.equal(value.delivered,false);assert.equal(value.read,false);assert.equal(value.readLabel,'Not reported');
+  }
+  assert.equal(module.invitationDeliveryStatus({state:'delivered'}).readLabel,'Not reported');
+  assert.equal(module.invitationDeliveryStatus({state:'read'}).deliveredLabel,'Confirmed');
+  assert.equal(module.invitationDeliveryStatus({state:'read'}).readLabel,'Confirmed');
 });
 
 test('webhook validates verification challenge and HMAC of raw bytes before processing', async () => {

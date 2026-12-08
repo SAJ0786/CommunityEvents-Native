@@ -74,7 +74,7 @@ test('host status is a bounded safe projection; nonowners cannot inspect another
   f.data.set('whatsappInvitationOutbox/' + f.keyFor('ordinary:event-1:' + f.phone),
     { state: 'delivered', updatedAt: 100, messageId: 'wamid.private', providerPayload: { secret: 'not-for-client' }, evidenceId: 'private' });
   assert.deepEqual(await f.api.getPrivateEventInvitationStatus(f.request()), {
-    kind: 'ordinary', eventId: 'event-1', total: 1, invitations: [{ phone: f.phone, state: 'delivered', updatedAt: 100 }] });
+    kind: 'ordinary', eventId: 'event-1', total: 1, invitations: [{ phone: f.phone, state: 'delivered', updatedAt: 100, deliveredAt: null, readAt: null }] });
   f.setRights({ canManage: false });
   await assert.rejects(f.api.getPrivateEventInvitationStatus(f.request()), { code: 'unauthorised' });
 });

@@ -20,6 +20,16 @@ function registerPrivateEvents() {
       throw new HttpsError('internal','The private event request could not be completed. Please try again.');
     }
   })]));
+  handlers.getPrivateEventInvitationStatus=onCall({region:'australia-southeast1',enforceAppCheck:true,maxInstances:5,concurrency:1,timeoutSeconds:60,secrets:[phoneKey]},async request=>{
+    if(process.env.PRIVATE_EVENTS_ENABLED!=='true')throw new HttpsError('failed-precondition','Private events are not available yet.');
+    if(request.data?.kind!=='ordinary')throw new HttpsError('invalid-argument','Choose an invitation-only event.');
+    if(!request.app?.appId||!request.auth?.uid||request.auth.token?.firebase?.sign_in_provider==='anonymous')throw new HttpsError('unauthenticated','Sign in with the current app.');
+    try {
+      const {createPrivateEventAccess}=require('./access-policy');
+      const access=createPrivateEventAccess({db:admin.firestore(),getAuthUser:uid=>admin.auth().getUser(uid),phoneKeySecret:phoneKey.value()});
+      return await require('./status').createInvitationStatus({db:admin.firestore(),access,phoneKeySecret:phoneKey.value()})({actorUid:request.auth.uid,kind:'ordinary',eventId:request.data.eventId});
+    }catch(error){throw new HttpsError(codes[error.code]||'internal',error.code==='unauthorised'?'Only the organiser may view invitation delivery.':'Invitation delivery could not be loaded.');}
+  });
   handlers.cleanupPrivateEvents=require('firebase-functions/v2/scheduler').onSchedule({schedule:'every 30 minutes',region:'australia-southeast1',maxInstances:1,timeoutSeconds:540,secrets:[phoneKey]},async()=>{
     if(process.env.PRIVATE_EVENTS_ENABLED!=='true')return;
     const sweep=require('./cleanup-private').createPrivateEventCleanup({db:admin.firestore(),phoneKeySecret:phoneKey.value(),enabled:()=>true});

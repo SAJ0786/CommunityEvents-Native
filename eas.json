@@ -127,7 +127,11 @@
     "store-testing": {
       "extends": "production",
       "channel": "testing",
-      "distribution": "store"
+      "distribution": "store",
+      "env": {
+        "PRIVATE_EVENTS_CLIENT_ENABLED": "true",
+        "PRIVATE_REGISTRATION_EVENTS_CLIENT_ENABLED": "false"
+      }
     }
   },
   "submit": {

@@ -1,11 +1,10 @@
 'use strict';
 
-const { createHmac, randomUUID } = require('node:crypto');
+const { randomUUID } = require('node:crypto');
 const { actorFromRecords } = require('./access-policy');
 const { InvitationError, safeId, eventSuffix } = require('./meta-client');
 const { CONSENT_VERSION, CONSENT_TEXT, hasCurrentConsent } = require('./consent');
-const STATES = new Set(['pending', 'consent-required', 'sending', 'accepted', 'sent', 'delivered', 'read',
-  'failed', 'rejected', 'review-required', 'cancelled']);
+const { createInvitationStatus } = require('./status');
 
 // Callable handler factory only, not a deployed export. Production registration
 // MUST set enforceAppCheck:true as well as passing verified Firebase context.
@@ -13,7 +12,6 @@ function createInvitationHandlers({ db, getAuthUser, delivery, access, phoneKeyS
   if (typeof getAuthUser !== 'function' || typeof phoneKeySecret !== 'string' || phoneKeySecret.length < 32) {
     throw new InvitationError('not-configured', 'Invitation endpoints are not configured.');
   }
-  const keyFor = value => createHmac('sha256', phoneKeySecret).update(value).digest('hex');
   async function actor(request) {
     if (!enabled()) throw new InvitationError('disabled', 'Invitations are not available yet.');
     if (!request.app?.appId) throw new InvitationError('app-check-required', 'Please open the current Community Connect app.');
@@ -41,22 +39,7 @@ function createInvitationHandlers({ db, getAuthUser, delivery, access, phoneKeyS
   }
   async function getPrivateEventInvitationStatus(request) {
     const current = await actor(request), ctx = context(request, current);
-    return db.runTransaction(async tx => {
-      const rights = await access.checkAccess(tx, ctx);
-      if (!rights.canManage) throw new InvitationError('unauthorised', 'Only the organiser may view the invitation list.');
-      const list = (await tx.get(db.collection(ctx.kind==='registration'?'registrationInvitationLists':'whatsappInvitationLists').doc(ctx.kind==='registration'?ctx.eventId:keyFor(`ordinary:${ctx.eventId}`)))).data();
-      const phones = list?.phones || [];
-      if (!Array.isArray(phones) || phones.length > 50) throw new InvitationError('invalid-list', 'The invitation list needs review.');
-      const rows = [];
-      for (const phone of phones) {
-        const job = (await tx.get(db.collection('whatsappInvitationOutbox').doc(keyFor(`${ctx.kind}:${ctx.eventId}:${phone}`)))).data();
-        rows.push({ phone, state: !job ? 'not-queued' : STATES.has(job.state) ? job.state : 'review-required',
-          updatedAt: Number.isFinite(job?.updatedAt) ? job.updatedAt : Number.isFinite(job?.queuedAt) ? job.queuedAt : null });
-      }
-      // Do not expose provider payloads/IDs, tokens, consent evidence or errors
-      // containing another person's data to any client, including the owner.
-      return { kind: ctx.kind, eventId: ctx.eventId, total: rows.length, invitations: rows };
-    });
+    return createInvitationStatus({ db, access, phoneKeySecret })(ctx);
   }
   async function getMyWhatsAppInvitationPreference(request) {
     const current = await actor(request);
