@@ -4,7 +4,7 @@ import EventCard from './EventCard';
 import { registrationUnavailable } from '../registration/registrationStatus';
 import { colors, radius, shadow, spacing, typography } from '../theme';
 import MemberPageHeader from './MemberPageHeader';
-import SegmentedControl from './SegmentedControl';
+import MyEventsNavigation from './MyEventsNavigation';
 
 function EmptyState({ title, text }) {
   return (
@@ -136,14 +136,11 @@ export default function MyEventsScreen({
       ItemSeparatorComponent={() => <View style={styles.separator} />}
       ListHeaderComponent={(
         <View style={styles.headerContent}>
-          <MemberPageHeader title="My Events" subtitle="Events you created and your registrations. Manage your events or open a booking to review it." icon="calendar-check-outline" tone="teal" />
-          {onOpenPrivateEvents && <Pressable accessibilityRole='button' onPress={onOpenPrivateEvents} style={styles.visibilityButton}><Text style={styles.visibilityButtonText}>Invitation-only events I host</Text></Pressable>}
-          <View style={styles.typeFilter}><SegmentedControl label="My Events event type" value={registrationOnly ? 'registration' : 'all'} onChange={value => setTypeSelection({uid:userUid,registrationOnly:value === 'registration'})} options={[
-            {value:'all',label:'All events',icon:'calendar-month-outline'},
-            {value:'registration',label:'Registration only',icon:'clipboard-text-outline'},
-          ]}/></View>
-          <View style={styles.listTabs} accessibilityRole="tablist">{[['organising',`Events I organise (${organising.length})`],['attending',`My registrations (${registrations.length})`]].map(([view,label]) => <Pressable key={view} accessibilityRole="tab" accessibilityState={{selected:selected === view}} onPress={() => setSelection({uid:userUid,view})} style={[styles.listTab,selected === view && styles.listTabSelected]}><Text style={[styles.listTabText,selected === view && styles.listTabTextSelected]}>{label}</Text></Pressable>)}</View>
-          <Text style={styles.visibilityText}>{selected === 'organising' ? 'Events you submitted. Manage your events and attendee responses.' : 'Events you booked places for. Open a card to manage your registration.'}</Text>
+          <MemberPageHeader title="My Events" subtitle="Your events, registrations and private guest lists, together." icon="calendar-check-outline" tone="teal" />
+          <MyEventsNavigation selected={selected} registrationOnly={registrationOnly} organisingCount={organising.length} registrationCount={registrations.length} loading={loading}
+            onSelect={view=>setSelection({uid:userUid,view})} onFilter={value=>setTypeSelection({uid:userUid,registrationOnly:value==='registration'})} onOpenInvitations={onOpenPrivateEvents}/>
+          <View style={styles.resultsHeader}><Text style={styles.resultsTitle}>{selected==='organising'?'Events I organise':'My registrations'}</Text><Text style={styles.resultsCount}>{visibleEvents.length} {visibleEvents.length===1?'event':'events'}</Text></View>
+          <Text style={styles.resultsHint}>{selected === 'organising' ? 'Manage your events and attendee responses.' : 'Open a card to review or manage your booking.'}</Text>
           {loading ? (
             <View style={styles.loadingCard}>
               <ActivityIndicator color={colors.teal} size="large" />
@@ -176,12 +173,8 @@ export default function MyEventsScreen({
 }
 
 const styles = StyleSheet.create({
-  typeFilter: { marginVertical: spacing.md },
-  listTabs: { flexDirection:'row', gap:spacing.sm, padding:spacing.xs, borderRadius:radius.lg, borderWidth:1, borderColor:colors.border, backgroundColor:colors.surface },
-  listTab: { flex:1, minWidth:0, minHeight:48, padding:spacing.sm, borderRadius:radius.md, justifyContent:'center' },
-  listTabSelected: { backgroundColor:colors.blueSoft },
-  listTabText: { ...typography.body, color:colors.muted, textAlign:'center' },
-  listTabTextSelected: { color:colors.blueDark, fontWeight:'700' },
+  resultsHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:spacing.sm,marginBottom:4},
+  resultsTitle:{...typography.sectionTitle,color:colors.navy,flex:1},resultsCount:{...typography.label,color:colors.muted},resultsHint:{...typography.body,color:colors.muted,marginBottom:spacing.md},
   content: {
     flexGrow: 1,
     padding: spacing.lg,
