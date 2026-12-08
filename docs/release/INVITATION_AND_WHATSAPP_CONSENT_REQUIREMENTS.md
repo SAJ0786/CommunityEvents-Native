@@ -4,6 +4,8 @@ Confirmed by the user on 8 December 2026. These are requirements for the next
 update, not a claim that the flow or WhatsApp sending is already deployed.
 Updated with the user's later agreement to web guest enrolment and SMS verification.
 This supersedes the earlier app-only guest enrolment and host-specific consent plans.
+Implementation and testing-channel publication are recorded in
+[the release notes](INVITATION_GUEST_JOIN_RELEASE_2026_12_08.md).
 
 ## Shared invitation page
 

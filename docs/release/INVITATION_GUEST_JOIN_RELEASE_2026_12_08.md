@@ -9,6 +9,8 @@ their separate validation.
 
 - The host saves an invitation-only personal event without entering contacts, then
   shares/copies its invitation link from the event screen.
+- Shared links use the existing universal `/app?invite=...` route: installed apps
+  can open directly; the browser fallback opens `/invite` for SMS guest enrolment.
 - The public invitation page shows event type, host, date/time and short subject.
   Full address, host phone, notes and guest list are not exposed in its API response.
 - A guest explicitly joins as Going and optionally chooses WhatsApp reminders for
@@ -51,6 +53,8 @@ their separate validation.
 - Four actual native consent-component interaction checks passed.
 - 331 existing web checks passed; unified web check, release build and native
   source/release validation passed.
+- Two additional app-link tests passed: universal invitation fallback and Android
+  handoff preserving the joined event.
 - Real isolated Firestore emulator: 12 concurrent submissions produce one guest and
   one Going count; subsequent Not going, app-profile linking and opt-out survive
   repeated joins. No production records or real messages used.
@@ -74,3 +78,27 @@ their separate validation.
   hotfix notes; preserve guest records/consent and never reset attendance.
 - GitHub credential-manager authentication is unavailable. Local changes must be
   committed and the failed remote sync reported, not represented as pushed.
+
+## Published and verified
+
+- Eight new endpoints and four changed private-event endpoints deployed; all 12
+  read back ACTIVE with the private-event identity secret preserved. Invalid or
+  unauthenticated probes were rejected; verification wrote no production records.
+- Final hosting version: `fded7f9d4a452cab`; rollback: `0e21268bac97d98e`.
+  Entry, invitation JavaScript/CSS and app-link fallback hashes match the tested
+  candidate on communityconnect.siza.com.au and the Firebase default host.
+- Native bundle source: `b5ab07d88615a79b1a307e02c223dc1625ee6308`.
+- iPhone testing update: `01a253fa-18bc-7dfd-a725-a81024feffbf`, group
+  `f80ad37f-570f-4bc7-a811-d7c4cb0cfdcf`, runtime
+  `573c81d5f3a454b864aa3081a8dce500d4e56374` (build 19).
+- Android testing update: `01a253fa-18bc-794c-8f02-1c19f1c5ecda`, group
+  `50f342dc-c5fe-4935-8b3f-8b4056e5f3c6`, runtime
+  `fc827f7d76321e123f9fbdd9a05295fd470007b8` (build 114).
+- Served Expo manifests select those exact updates on testing, preserve the
+  feature/App Check flags, and both downloaded launch bundle hashes match. The
+  invitation joining, consent and recent-invitation restoration code is bundled.
+- User activation: open the testing app online for about 30 seconds, fully close
+  it and reopen. No new store binary or production store release was made.
+- Physical acceptance remains pending: create a test invitation, have a guest
+  request their own SMS code, join and confirm one Going entry in the host tray;
+  then change Not going and confirm repeat visits do not reset it.
