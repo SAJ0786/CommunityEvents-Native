@@ -56,7 +56,9 @@ function createPublicInvitations({db,getAuthUser,phoneKeySecret,now=()=>Date.now
     const actor=await verified(request),id=request.data?.eventId;if(!safeId(id))fail();
     return db.runTransaction(async tx=>{
       const event=await readEvent(tx,id);if(event.ownerUid!==actor.uid)fail();
-      return {eventId:id,url:`https://communityconnect.siza.com.au/invite?invite=${tokenFor(id)}`};
+      // /app is already registered as an iOS/Android universal link. Installed
+      // apps enter directly; its web fallback opens the lightweight guest page.
+      return {eventId:id,url:`https://communityconnect.siza.com.au/app?invite=${tokenFor(id)}`};
     });
   }
   async function getEventInvitationPreview(request){
