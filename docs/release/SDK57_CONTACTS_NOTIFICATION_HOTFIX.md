@@ -26,6 +26,16 @@ Use the testing channel only. Production and older runtimes must not be targeted
 App updates check at cold launch and download in the background; a subsequent
 cold launch applies the downloaded correction. Physical acceptance is pending.
 
+Published and verified on the testing channel, source fa6ea6b:
+- iPhone update 01a2534b-84ad-7697-9c7a-8d45db941bf0, group 031ad65d-b13d-413a-8242-aa8734882ee9.
+- Android update 01a2534b-84ad-701a-8b0e-635a2bd47cfa, group 427255cf-3962-444d-b1f8-65fc25762cd2.
+Live manifests match both exact runtimes and preserve private-event/App Check
+flags. Both served launch bundles downloaded and matched their manifest hashes;
+the corrected contact API and UI labels are present. Verification uses Expo's
+per-asset request authorization from the multipart extensions, matching the
+native SDK; authorization values were never logged or saved. Older runtimes and
+the production channel were not targeted. No new store binary was needed.
+
 Current consent guard remains sender-wide prepared v1, with live sending disabled.
 Recommended guest-facing design before enabling API invitations: optional unchecked
 host-specific opt-in naming Community Connect as sender; verified guest phone/UID,
