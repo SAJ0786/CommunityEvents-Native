@@ -31,6 +31,8 @@ import { getPrayerLocation } from '../utils/prayerLocations';
 import { openExternalUrl } from '../utils/openExternalUrl';
 import MemberPageHeader from './MemberPageHeader';
 import WhatsAppPreference from '../invitations/WhatsAppPreference';
+import WhatsAppLoginConsent from '../invitations/WhatsAppLoginConsent';
+import {WHATSAPP_NOTICE_VERSION} from '../invitations/preferenceClient';
 
 const sizaLogo = require('../../assets/siza-apps.jpg');
 
@@ -78,6 +80,8 @@ export default function ProfileScreen({
   const [authStep, setAuthStep] = useState('phone');
   const [accepted, setAccepted] = useState(false);
   const [authValidation, setAuthValidation] = useState('');
+  const [whatsappAllowed,setWhatsappAllowed]=useState(false);
+  const [whatsappChanged,setWhatsappChanged]=useState(false);
   const [fullName, setFullName] = useState(profile?.fullName || '');
   const [contactEmail, setContactEmail] = useState(profile?.email || '');
   const [defaultCity, setDefaultCity] = useState(normalizeCity(profile?.defaultCity || DEFAULT_CITY));
@@ -164,7 +168,7 @@ export default function ProfileScreen({
       return;
     }
     setAuthValidation('');
-    await onVerifyPhoneCode?.(confirmation, otp);
+    await onVerifyPhoneCode?.(confirmation, otp,{allowed:whatsappAllowed,changed:whatsappChanged,noticeVersion:WHATSAPP_NOTICE_VERSION});
   };
 
   const saveProfile = async () => {
@@ -289,6 +293,7 @@ export default function ProfileScreen({
                   </View>
                 </View>
               </View>
+              <WhatsAppLoginConsent value={whatsappAllowed} disabled={authBusy} onChange={value=>{setWhatsappAllowed(value);setWhatsappChanged(true);}}/>
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Mobile number</Text>
                 <TextInput
@@ -351,6 +356,8 @@ export default function ProfileScreen({
                     setConfirmation(null);
                     setOtp('');
                     setAuthValidation('');
+                    setWhatsappAllowed(false);
+                    setWhatsappChanged(false);
                   }}
                   style={styles.linkButton}
                 >

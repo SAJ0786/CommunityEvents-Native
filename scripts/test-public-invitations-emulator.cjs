@@ -34,6 +34,8 @@ async function run(){
  assert.deepEqual((await base.collection('summary').doc('attendance').get()).data(),{going:0,unsure:0,notGoing:1});
  assert.equal((await publicApi.getMyLatestJoinedEvent(request('webGuest',{}))).event.eventId,saved.eventId);
  await publicApi.setMyWhatsAppPreference(request('webGuest',{allowed:true,noticeVersion:APP_CONSENT_VERSION}));
+ await Promise.all(Array.from({length:6},()=>publicApi.setMyWhatsAppPreference(request('webGuest',{allowed:false,noticeVersion:APP_CONSENT_VERSION,expectedUid:'webGuest',onlyIfUnanswered:true}))));
+ assert.equal((await publicApi.getMyWhatsAppPreference(request('webGuest',{}))).allowed,true,'Untouched concurrent logins must preserve existing permission');
  await publicApi.setEventInvitationReminderPreference(request('webGuest',{invite,allowed:false}));
  await join();
  assert.equal((await publicApi.getEventInvitationGuest(request('webGuest',{invite}))).reminderAllowed,false);

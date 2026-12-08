@@ -53,7 +53,8 @@ import RegistrationPrototypeScreen from './src/components/RegistrationPrototypeS
 import RegistrationScreen from './src/components/RegistrationScreen';
 import { REGISTRATION_ENABLED, firebaseRegistration } from './src/registration/firebaseRegistration';
 import { parseEventShareLink, parseInvitationLink } from './src/utils/eventLinks';
-import { getWhatsAppPreference } from './src/invitations/preferenceClient';
+import { getWhatsAppPreference, setWhatsAppPreference } from './src/invitations/preferenceClient';
+import {persistLoginWhatsAppChoice} from './src/invitations/loginConsent';
 import { registrationEventFeed } from './src/registration/eventFeed';
 import RegistrationEventDetails from './src/components/RegistrationEventDetails';
 import CalendarScreen from './src/components/CalendarScreen';
@@ -774,7 +775,7 @@ function MainApp() {
     }
   }, [checkRequiredVersion]);
 
-  const handleVerifyPhoneCode = useCallback(async (confirmation, code) => {
+  const handleVerifyPhoneCode = useCallback(async (confirmation, code, whatsappChoice) => {
     setAuthBusy(true);
     setProfileError('');
     setProfileMessage('');
@@ -786,6 +787,11 @@ function MainApp() {
         legalAcceptedAtClient: new Date().toISOString(),
       };
       const user = await confirmPhoneVerification(confirmation, code);
+      try {
+        await persistLoginWhatsAppChoice(whatsappChoice,{getPreference:getWhatsAppPreference,setPreference:(allowed,options)=>setWhatsAppPreference(allowed,{...options,expectedUid:user.uid}),isCurrent:()=>auth.currentUser?.uid===user.uid});
+      } catch {
+        if(auth.currentUser?.uid===user.uid)Alert.alert('WhatsApp preference not saved','You are signed in. Your WhatsApp choice could not be saved. Please review it in Profile.');
+      }
       setGuestAccessGranted(false);
       setAppModule(preferredModule);
       setProfileMessage('Mobile number verified.');

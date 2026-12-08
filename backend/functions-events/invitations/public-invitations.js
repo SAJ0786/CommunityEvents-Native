@@ -120,10 +120,15 @@ function createPublicInvitations({db,getAuthUser,phoneKeySecret,now=()=>Date.now
   }
   async function setMyWhatsAppPreference(request){
     const actor=await verified(request),data=request.data||{};
+    if(data.expectedUid!==undefined&&data.expectedUid!==actor.uid)throw new InvitationError('unauthorised','Your sign-in session changed.');
     if(typeof data.allowed!=='boolean'||data.noticeVersion!==APP_CONSENT_VERSION)throw new InvitationError('invalid-event','Review the WhatsApp preference before saving.');
-    await preferenceRef(actor.phone).set({allowed:data.allowed,noticeVersion:APP_CONSENT_VERSION,scope:'event-invitations-and-reminders',
-      recordedByUid:actor.uid,recordedAt:now(),evidenceId:randomUUID(),source:'app',...(!data.allowed?{revokedAt:now()}:{})});
-    return {allowed:data.allowed,answered:true,noticeVersion:APP_CONSENT_VERSION,notice:APP_CONSENT_TEXT};
+    return db.runTransaction(async tx=>{
+      const ref=preferenceRef(actor.phone),previous=(await tx.get(ref)).data();
+      const preserve=data.onlyIfUnanswered===true&&previous?.recordedByUid===actor.uid&&previous.noticeVersion===APP_CONSENT_VERSION;
+      if(!preserve)tx.set(ref,{allowed:data.allowed,noticeVersion:APP_CONSENT_VERSION,scope:'event-invitations-and-reminders',
+        recordedByUid:actor.uid,recordedAt:now(),evidenceId:randomUUID(),source:data.expectedUid?'app-login':'app',...(!data.allowed?{revokedAt:now()}:{})});
+      return {allowed:preserve?activeConsent(previous,actor.uid):data.allowed,answered:true,noticeVersion:APP_CONSENT_VERSION,notice:APP_CONSENT_TEXT};
+    });
   }
   async function getMyLatestJoinedEvent(request){
     const actor=await verified(request);

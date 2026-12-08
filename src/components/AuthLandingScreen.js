@@ -14,6 +14,8 @@ import { colors, radius, shadow, spacing, typography } from '../theme';
 import { LEGAL_URLS } from '../config/legal';
 import { openExternalUrl } from '../utils/openExternalUrl';
 import NativeBackButton from './NativeBackButton';
+import WhatsAppLoginConsent from '../invitations/WhatsAppLoginConsent';
+import {WHATSAPP_NOTICE_VERSION} from '../invitations/preferenceClient';
 
 export default function AuthLandingScreen({
   logoSource,
@@ -36,6 +38,8 @@ export default function AuthLandingScreen({
   const [step, setStep] = useState('phone');
   const [accepted, setAccepted] = useState(false);
   const [validation, setValidation] = useState('');
+  const [whatsappAllowed,setWhatsappAllowed]=useState(false);
+  const [whatsappChanged,setWhatsappChanged]=useState(false);
   const selectedModuleLabel = preferredModule === 'directory' ? 'Business Directory' : 'Community Events';
 
   const sendCode = async () => {
@@ -57,7 +61,7 @@ export default function AuthLandingScreen({
       return;
     }
     setValidation('');
-    await onVerifyPhoneCode?.(confirmation, otp);
+    await onVerifyPhoneCode?.(confirmation, otp,{allowed:whatsappAllowed,changed:whatsappChanged,noticeVersion:WHATSAPP_NOTICE_VERSION});
   };
 
   const updatePhone = value => {
@@ -139,6 +143,7 @@ export default function AuthLandingScreen({
                 </View>
               </View>
             </View>
+            <WhatsAppLoginConsent value={whatsappAllowed} disabled={busy} onChange={value=>{setWhatsappAllowed(value);setWhatsappChanged(true);}}/>
             <Text style={styles.fieldLabel}>MOBILE NUMBER</Text>
             <TextInput
               accessibilityLabel="Australian mobile number"
@@ -191,7 +196,7 @@ export default function AuthLandingScreen({
         {step === 'otp' ? (
           <View style={styles.otpActions}>
             <Pressable disabled={busy} onPress={sendCode}><Text style={styles.textAction}>Resend code</Text></Pressable>
-            <Pressable disabled={busy} onPress={() => { setStep('phone'); setConfirmation(null); setOtp(''); setValidation(''); onClearError?.(); }}><Text style={styles.textAction}>Change number</Text></Pressable>
+            <Pressable disabled={busy} onPress={() => { setStep('phone'); setConfirmation(null); setOtp(''); setValidation('');setWhatsappAllowed(false);setWhatsappChanged(false); onClearError?.(); }}><Text style={styles.textAction}>Change number</Text></Pressable>
           </View>
         ) : null}
       </View>
