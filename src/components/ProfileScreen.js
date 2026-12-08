@@ -30,6 +30,7 @@ import {
 import { getPrayerLocation } from '../utils/prayerLocations';
 import { openExternalUrl } from '../utils/openExternalUrl';
 import MemberPageHeader from './MemberPageHeader';
+import WhatsAppPreference from '../invitations/WhatsAppPreference';
 
 const sizaLogo = require('../../assets/siza-apps.jpg');
 
@@ -511,6 +512,7 @@ export default function ProfileScreen({
 
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Notifications</Text>
+            <WhatsAppPreference user={user} mode="settings"/>
             <Text style={styles.sectionHint}>Updates default to on. You can turn optional updates off below. Business enquiries, replies and administrative decisions remain enabled as service notifications. Community announcements and approved national offers also remain enabled under the notification policy. Phone notification permission is still required for push alerts.</Text>
             {[
               ['Push notifications', pushEnabled, setPushEnabled],

@@ -79,7 +79,7 @@ function fixture({ enabled = true, budget = limits } = {}) {
       return event;
     } });
   const consent = number => data.set('whatsappInvitationConsent/' + service.phoneKey(number),
-    { allowed: true, scope: 'event-invitations', evidenceId: 'verified-opt-in', recordedAt: 9000,
+    { allowed: true, scope: 'event-invitations-and-reminders', evidenceId: 'verified-opt-in', recordedAt: 9000,
       recordedByUid:'guest',noticeVersion:CONSENT_VERSION });
   const jobs = () => [...data.entries()].filter(([key]) => key.startsWith('whatsappInvitationOutbox/'));
   const jobId = () => jobs()[0][0].split('/')[1];
@@ -113,7 +113,7 @@ test('real private-access hook and delivery service share the same saved-list id
     limits,authoriseRecipient:access.authoriseRecipient,
     authoriseEvent: access.authoriseEvent, client: { send: async () => { sends++; return { state: 'accepted', messageId: 'wamid.integration' }; } } });
   await service.addInvitees(context, [phone]);
-  f.data.set('whatsappInvitationConsent/' + service.phoneKey(phone), { allowed: true, scope: 'event-invitations', recordedAt: 1, evidenceId: 'test',
+  f.data.set('whatsappInvitationConsent/' + service.phoneKey(phone), { allowed: true, scope: 'event-invitations-and-reminders', recordedAt: 1, evidenceId: 'test',
     recordedByUid:'host',noticeVersion:CONSENT_VERSION });
   await service.queue(context);
   await f.db.runTransaction(async tx => assert.equal((await access.checkAccess(tx, context)).canView, true));
@@ -312,7 +312,7 @@ test('host status follows correlated delivered/read callbacks without granting a
   for(const state of ['delivered','read']){
     await f.service.applyStatus({biz_opaque_callback_data:f.jobId(),recipient_id:phone.slice(1),id:'wamid.test',status:state});
     const result=await read(context);assert.equal(result.invitations[0].state,state);
-    assert.deepEqual(Object.keys(result.invitations[0]).sort(),['deliveredAt','phone','readAt','state','updatedAt']);
+    assert.deepEqual(Object.keys(result.invitations[0]).sort(),['deliveredAt','displayName','joined','phone','readAt','reminderAllowed','response','state','updatedAt']);
   }
   owner=false;await assert.rejects(read(context),{code:'unauthorised'});
 });

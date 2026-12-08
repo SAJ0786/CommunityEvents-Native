@@ -16,7 +16,13 @@ function createInvitationStatus({db,access,phoneKeySecret}) {
   const invitations=[];
   for(const phone of phones) {
    const job=(await tx.get(db.collection('whatsappInvitationOutbox').doc(hash(`${context.kind}:${context.eventId}:${phone}`)))).data();
-   invitations.push({phone,state:!job?'not-queued':STATES.has(job.state)?job.state:'review-required',
+   const guest=context.kind==='ordinary'?(await tx.get(db.collection('privateEventRecipients').doc(hash(phone)).collection('events').doc(context.eventId))).data():null;
+   const preference=(await tx.get(db.collection('whatsappInvitationConsent').doc(hash(phone)))).data();
+   const globalAllowed=preference?.allowed===true&&!preference.revokedAt&&preference.noticeVersion==='whatsapp-invitations-reminders-v2'&&preference.recordedByUid===guest?.boundUid;
+   const eventAllowed=guest?.whatsappConsent?.allowed===true&&!guest.whatsappConsent.revokedAt&&guest.whatsappConsent.recordedByUid===guest?.boundUid;
+   invitations.push({phone,displayName:guest?.displayName||'',joined:Boolean(guest?.joinedAt),response:['going','unsure','notGoing'].includes(guest?.response)?guest.response:null,
+    reminderAllowed:!preference?.revokedAt&&(globalAllowed||eventAllowed),
+    state:!job?'not-queued':STATES.has(job.state)?job.state:'review-required',
     updatedAt:Number.isFinite(job?.updatedAt)?job.updatedAt:Number.isFinite(job?.queuedAt)?job.queuedAt:null,
     deliveredAt:Number.isFinite(job?.deliveredAt)?job.deliveredAt:null,readAt:Number.isFinite(job?.readAt)?job.readAt:null});
   }

@@ -74,7 +74,7 @@ test('host status is a bounded safe projection; nonowners cannot inspect another
   f.data.set('whatsappInvitationOutbox/' + f.keyFor('ordinary:event-1:' + f.phone),
     { state: 'delivered', updatedAt: 100, messageId: 'wamid.private', providerPayload: { secret: 'not-for-client' }, evidenceId: 'private' });
   assert.deepEqual(await f.api.getPrivateEventInvitationStatus(f.request()), {
-    kind: 'ordinary', eventId: 'event-1', total: 1, invitations: [{ phone: f.phone, state: 'delivered', updatedAt: 100, deliveredAt: null, readAt: null }] });
+    kind: 'ordinary', eventId: 'event-1', total: 1, invitations: [{ phone: f.phone, displayName:'',joined:false,response:null,reminderAllowed:false,state: 'delivered', updatedAt: 100, deliveredAt: null, readAt: null }] });
   f.setRights({ canManage: false });
   await assert.rejects(f.api.getPrivateEventInvitationStatus(f.request()), { code: 'unauthorised' });
 });
@@ -114,7 +114,7 @@ test('real access and queue integration enforces ownership, saved recipients, co
 test('preference does not present stale, incomplete or future-dated consent as valid', async () => {
   const f = fixture();
   const key = 'whatsappInvitationConsent/' + f.keyFor(f.phone);
-  const valid = { allowed: true, scope: 'event-invitations', recordedByUid: 'host', recordedAt: 9000,
+  const valid = { allowed: true, scope: 'event-invitations-and-reminders', recordedByUid: 'host', recordedAt: 9000,
     evidenceId: 'receipt', noticeVersion: CONSENT_VERSION };
   for (const override of [{ recordedByUid: 'previous-owner' }, { revokedAt: 9999 }, { scope: 'other' },
     { evidenceId: '' }, { recordedAt: 11000 }, { noticeVersion: 'old' }]) {

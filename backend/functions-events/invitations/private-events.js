@@ -94,7 +94,7 @@ function createPrivateEventHandlers({ db, getAuthUser, lookupPhoneUsers = async 
     return `${parts.year}-${parts.month}-${parts.day}`;
   }
   const selected = numbers => {
-    if (!Array.isArray(numbers) || !numbers.length || numbers.length > 100) throw new InvitationError('invalid-invitees', 'Choose 1 to 50 mobile numbers.');
+    if (!Array.isArray(numbers) || numbers.length > 100) throw new InvitationError('invalid-invitees', 'Choose at most 50 mobile numbers.');
     const phones = [...new Set(numbers.map(normalisePhone))];
     if (phones.length > 50) throw new InvitationError('invite-limit', 'Choose at most 50 unique mobile numbers.');
     return phones;
@@ -102,7 +102,7 @@ function createPrivateEventHandlers({ db, getAuthUser, lookupPhoneUsers = async 
   async function savePrivateEvent(request) {
     const draft = cleanDraft(request.data?.draft), creating = !request.data?.eventId;
     if (creating && !safeId(request.data?.createKey)) throw new InvitationError('invalid-event', 'A stable creation reference is required.');
-    const numbers = creating ? selected(request.data?.numbers) : null;
+    const numbers = creating ? selected(request.data?.numbers || []) : null;
     return db.runTransaction(async tx => {
       const current = await actor(request, tx);
       if (!current.phone) throw new InvitationError('unauthorised', 'Verify your Australian mobile before creating an event.');
@@ -142,10 +142,11 @@ function createPrivateEventHandlers({ db, getAuthUser, lookupPhoneUsers = async 
       }
       const { event, eventId, rights, current } = value;
       const own = (await tx.get(ref(eventId).collection('responses').doc(current.uid))).data();
+      const joined = current.phone ? (await tx.get(indexRef(current.phone).doc(eventId))).data() : null;
       const { creationFingerprint, ...display } = event;
       const totals = rights.canManage || rights.canDeleteFromDashboard ? (await tx.get(ref(eventId).collection('summary').doc('attendance'))).data() || { going:0,unsure:0,notGoing:0 } : undefined;
       value.claim();
-      return { event:{...display,id:eventId,invitationOnly:true}, rights, response:CHOICES.includes(own?.response) ? own.response : null,
+      return { event:{...display,id:eventId,invitationOnly:true}, rights, response:CHOICES.includes(own?.response) ? own.response : CHOICES.includes(joined?.response) ? joined.response : null,
         ...(totals ? {totals} : {}), ...(rights.canManage ? { numbers:value.phones } : {}) };
     });
   }
@@ -229,12 +230,15 @@ function createPrivateEventHandlers({ db, getAuthUser, lookupPhoneUsers = async 
       if (!value.rights.canView || !value.rights.canRespond) error();
       const responseRef=ref(value.eventId).collection('responses').doc(value.current.uid), summaryRef=ref(value.eventId).collection('summary').doc('attendance');
       const previous=(await tx.get(responseRef)).data(), totals=(await tx.get(summaryRef)).data() || {going:0,unsure:0,notGoing:0};
+      const guestRef=value.current.phone?indexRef(value.current.phone).doc(value.eventId):null;
+      const guest=guestRef?(await tx.get(guestRef)).data():null;
       if (CHOICES.some(key => !Number.isSafeInteger(totals[key]) || totals[key]<0)) throw new InvitationError('unavailable','Attendance needs administrator review.');
       if (previous?.response === response) return {response};
       if (CHOICES.includes(previous?.response)) totals[previous.response] = Math.max(0,totals[previous.response]-1);
       if (response) totals[response]++;
       value.claim();
       tx.set(responseRef,{response,updatedAt:now()});tx.set(summaryRef,totals);
+      if(guestRef&&guest)tx.set(guestRef,{...guest,boundUid:value.current.uid,response,updatedAt:now()});
       return {response};
     });
   }

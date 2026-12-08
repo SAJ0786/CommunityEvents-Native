@@ -680,7 +680,6 @@ export default function CreateEventForm({
       return;
     }
     if (!canSend) return;
-    if (invitationOnly && !initialEvent?.id && !invitees.length) { Alert.alert('Choose invitees','Add at least one mobile number for this invitation-only event.'); return; }
 
     const fullAddress = form.fullAddress.trim();
     const displayType = form.eventType === 'Custom'
@@ -841,9 +840,10 @@ export default function CreateEventForm({
         {invitationModeEnabled && ['private','personal'].includes(form.organiserType) && <Field label="Who can see this event?">
           {initialEvent?.id && initialEvent.visibility !== 'invitation-only' ? <Text style={styles.helper}>Public events stay public. You can hide your event from My Events.</Text> : <>
             <CompactSelect title="Event visibility" value={form.visibility} options={[{value:'public',label:'Public'},{value:'invitation-only',label:'Invitation only'}]} onChange={value=>update('visibility',value)} />
-            <Text style={styles.helper}>Invitation-only events are visible to the host, invited members and authorised administrators. Forwarding a link does not grant access.</Text>
+            <Text style={styles.helper}>Share your invitation link after saving. Guests join using SMS verification. Full details are available in the app to joined guests and authorised administrators.</Text>
             {invitationOnly && !registrationMode && <Text style={styles.helper}>This single-date event and its invitation list are removed 90 days after the event.</Text>}
-            {invitationOnly && !initialEvent?.id && <InviteePicker value={invitees} onChange={setInvitees} disabled={submitting} />}
+            {invitationOnly && !registrationMode && <Text style={styles.helper}>No contact list is needed. Guests who accept the invitation are added as Going. WhatsApp reminders are optional.</Text>}
+            {invitationOnly && registrationMode && !initialEvent?.id && <InviteePicker value={invitees} onChange={setInvitees} disabled={submitting} />}
           </>}
         </Field>}
 

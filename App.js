@@ -37,6 +37,7 @@ import CompleteProfileScreen from './src/components/CompleteProfileScreen';
 import StoreUpdateNotice from './src/components/StoreUpdateNotice';
 import BrandedStartupScreen from './src/components/BrandedStartupScreen';
 import PrivateEventsScreen from './src/invitations/PrivateEventsScreen';
+import WhatsAppPreference from './src/invitations/WhatsAppPreference';
 import { PRIVATE_EVENTS_ENABLED, privateEvents } from './src/invitations/client';
 import RequiredStoreUpdateGate, { useRequiredStoreVersion } from './src/components/RequiredStoreUpdateGate';
 import { useCityCatalogueRefresh } from './src/services/cityCatalogue';
@@ -51,7 +52,8 @@ import AddEventChoice from './src/components/AddEventChoice';
 import RegistrationPrototypeScreen from './src/components/RegistrationPrototypeScreen';
 import RegistrationScreen from './src/components/RegistrationScreen';
 import { REGISTRATION_ENABLED, firebaseRegistration } from './src/registration/firebaseRegistration';
-import { parseEventShareLink } from './src/utils/eventLinks';
+import { parseEventShareLink, parseInvitationLink } from './src/utils/eventLinks';
+import { getWhatsAppPreference } from './src/invitations/preferenceClient';
 import { registrationEventFeed } from './src/registration/eventFeed';
 import RegistrationEventDetails from './src/components/RegistrationEventDetails';
 import CalendarScreen from './src/components/CalendarScreen';
@@ -267,6 +269,7 @@ function MainApp() {
   const [error, setError] = useState('');
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [privateTarget,setPrivateTarget] = useState(null);
+  const [pendingInvitation,setPendingInvitation]=useState(null);
   const privateCreateKey=useRef(null);
   const [streamEvent, setStreamEvent] = useState(null);
   const [activeTab, setActiveTab] = useState('home');
@@ -1337,7 +1340,10 @@ function MainApp() {
     if (!currentUser?.uid) return undefined;
     let active = true;
     const open = async value => {
+      const invitation=parseInvitationLink(value);
+      if(invitation){await AsyncStorage.setItem('@community-connect/pending-invitation',invitation);if(active){setPendingInvitation(invitation);if(currentUser.isAnonymous)requestSignIn();}return;}
       const target=parseEventShareLink(value); if(!target)return;
+      if(!target.registrationOnly&&currentUser.isAnonymous){await AsyncStorage.setItem('@community-connect/pending-event',target.id);requestSignIn();return;}
       try {
         if(target.registrationOnly) {
           if(!REGISTRATION_ENABLED)throw Error('Please update the app to open this registration event.');
@@ -1359,6 +1365,32 @@ function MainApp() {
     const listener=Linking.addEventListener('url',event=>open(event.url));
     return()=>{active=false;listener.remove();};
   },[currentUser?.uid,currentUser?.isAnonymous]);
+
+  useEffect(()=>{
+    if(!PRIVATE_EVENTS_ENABLED||!currentUser?.uid||currentUser.isAnonymous||memberEntryState(currentUser,profile,profileLoading)!=='ready')return;
+    let active=true;
+    const enter=async()=>{
+      const invite=pendingInvitation||await AsyncStorage.getItem('@community-connect/pending-invitation');
+      let eventId=await AsyncStorage.getItem('@community-connect/pending-event');
+      if(invite){
+        const preview=await privateEvents.preview(invite),guest=await privateEvents.guest(invite);
+        if(!guest.joined){const preference=await getWhatsAppPreference();
+          if(!preference.allowed){if(active)Alert.alert('Join this event?',`Joining ${preview.eventType} from ${preview.hostName} adds you as Going. WhatsApp reminders remain optional in Profile.`,[{text:'Cancel',style:'cancel'},{text:'Join guest list',onPress:async()=>{try{await privateEvents.join(invite);await privateEvents.get(preview.eventId);await AsyncStorage.multiRemove(['@community-connect/pending-invitation','@community-connect/pending-event']);setPrivateTarget({eventId:preview.eventId,nonce:Date.now()});setAppModule('events');setActiveTab('private_events');setPendingInvitation(null);}catch(e){Alert.alert('Could not join',e.message);}}}]);return;}
+          await privateEvents.join(invite,{whatsappAllowed:true});
+        }
+        eventId=preview.eventId;
+      }
+      if(!eventId){const latest=await privateEvents.latestJoined(),event=latest.event;
+        if(event){const seen=await AsyncStorage.getItem(`@community-connect/last-invitation:${currentUser.uid}`);if(seen!==`${event.eventId}:${event.joinedAt}`){eventId=event.eventId;await AsyncStorage.setItem(`@community-connect/last-invitation:${currentUser.uid}`,`${event.eventId}:${event.joinedAt}`);}}
+      }
+      if(!eventId||!active)return;
+      await privateEvents.get(eventId);
+      if(active){setPrivateTarget({eventId,nonce:Date.now()});setAppModule('events');setActiveTab('private_events');setPendingInvitation(null);}
+      await AsyncStorage.multiRemove(['@community-connect/pending-invitation','@community-connect/pending-event']);
+    };
+    enter().catch(()=>{/* The invite stays saved for retry after profile completion. */});
+    return()=>{active=false;};
+  },[currentUser?.uid,currentUser?.isAnonymous,profileLoading,profile?.fullName,profile?.email,profile?.defaultCity,pendingInvitation]);
 
   const pushNavigationRef = useRef(handleHeaderNavigate);
   pushNavigationRef.current = handleHeaderNavigate;
@@ -1550,6 +1582,7 @@ function MainApp() {
       />
 
       <StoreUpdateNotice visible={appModule === 'directory' ? directoryTab === 'home' && !selectedBusinessId && !businessListingOpen : activeTab === 'home' && !selectedEvent} />
+      {!isGuest && !selectedEvent && (appModule==='directory'?directoryTab==='home':activeTab==='home') && <WhatsAppPreference key={currentUser?.uid} user={currentUser}/>}
       {appModule === 'directory' ? (
         <BusinessDirectoryModule
           activeTab={directoryTab}

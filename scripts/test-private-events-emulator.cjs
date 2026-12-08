@@ -43,7 +43,7 @@ async function run(){
  const existing=(await db.collection('invitationOnlyEvents').doc('ordinary:'+saved.eventId).get()).data();
  const secondId='synthetic-budget-second';await db.collection('invitationOnlyEvents').doc('ordinary:'+secondId).set({...existing,eventId:secondId});
  await service.addInvitees({actorUid:'privateHost',kind:'ordinary',eventId:secondId},[phoneFor('privateGuest')]);
- await db.collection('whatsappInvitationConsent').doc(service.phoneKey(phoneFor('privateGuest'))).set({allowed:true,scope:'event-invitations',noticeVersion:CONSENT_VERSION,
+ await db.collection('whatsappInvitationConsent').doc(service.phoneKey(phoneFor('privateGuest'))).set({allowed:true,scope:'event-invitations-and-reminders',noticeVersion:CONSENT_VERSION,
   recordedByUid:'privateGuest',recordedAt:1,evidenceId:'synthetic-opt-in'});
  for(const eventId of [saved.eventId,secondId])await service.queue({actorUid:'privateHost',kind:'ordinary',eventId});
  const jobIds=[saved.eventId,secondId].map(eventId=>createHmac('sha256',secret).update(`ordinary:${eventId}:${phoneFor('privateGuest')}`).digest('hex'));

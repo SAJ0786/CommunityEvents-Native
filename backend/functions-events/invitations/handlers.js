@@ -56,7 +56,7 @@ function createInvitationHandlers({ db, getAuthUser, delivery, access, phoneKeyS
     const recordedAt = now(), evidenceId = randomUUID();
     await db.runTransaction(async tx => {
       const previous = (await tx.get(ref)).data() || {};
-      tx.set(ref, { allowed: data.allowed, scope: 'event-invitations', noticeVersion: CONSENT_VERSION,
+      tx.set(ref, { allowed: data.allowed, scope: 'event-invitations-and-reminders', noticeVersion: CONSENT_VERSION,
         recordedByUid: current.uid, evidenceId, recordedAt,
         ...(data.allowed ? {} : { revokedAt: recordedAt }),
         // Retain only a previous revocation timestamp, not old recipient data.

@@ -20,6 +20,17 @@ function registerPrivateEvents() {
       throw new HttpsError('internal','The private event request could not be completed. Please try again.');
     }
   })]));
+  // These web guest endpoints accept Firebase phone-auth sessions without a member
+  // profile. Existing member/private-event endpoints retain App Check enforcement.
+  const publicNames=['getEventInvitationPreview','getEventInvitationGuest','joinEventInvitation','setEventInvitationReminderPreference'];
+  const appNames=['getEventInvitationLink','getMyWhatsAppPreference','setMyWhatsAppPreference','getMyLatestJoinedEvent'];
+  for(const name of [...publicNames,...appNames])handlers[name]=onCall({region:'australia-southeast1',
+    enforceAppCheck:appNames.includes(name),maxInstances:5,concurrency:10,timeoutSeconds:60,secrets:[phoneKey]},async request=>{
+    if(process.env.PRIVATE_EVENTS_ENABLED!=='true')throw new HttpsError('failed-precondition','Invitations are not available yet.');
+    try{return await require('./public-invitations').createPublicInvitations({db:admin.firestore(),
+      getAuthUser:uid=>admin.auth().getUser(uid),phoneKeySecret:phoneKey.value()})[name](request);}
+    catch(error){throw new HttpsError(codes[error.code]||'internal',codes[error.code]?error.message:'The invitation request could not be completed. Please retry.');}
+  });
   handlers.getPrivateEventInvitationStatus=onCall({region:'australia-southeast1',enforceAppCheck:true,maxInstances:5,concurrency:1,timeoutSeconds:60,secrets:[phoneKey]},async request=>{
     if(process.env.PRIVATE_EVENTS_ENABLED!=='true')throw new HttpsError('failed-precondition','Private events are not available yet.');
     if(request.data?.kind!=='ordinary')throw new HttpsError('invalid-argument','Choose an invitation-only event.');
