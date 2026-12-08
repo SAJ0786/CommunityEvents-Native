@@ -7,10 +7,13 @@
 
 The user selected direct Meta WhatsApp API on 6 December 2026. On 7 December,
 private-event CRUD, access checks and retention were registered through
-register-private.js, behind PRIVATE_EVENTS_ENABLED=false by default. These
-exports are source changes only: they have not been deployed or activated.
+register-private.js. On 8 December the ordinary-event callables, read-only host
+delivery-status callable and private-event cleanup were deployed with the gate
+enabled and a stable Secret Manager key. The store-testing profile enables the
+ordinary client option; production clients and registration-private visibility
+remain separate. See docs/release/PRIVATE_INVITATIONS_TESTING.md.
 
-Meta transport, send handlers, delivery workers and webhook factories remain
+Meta transport, send/consent handlers, delivery workers and webhook factories remain
 unregistered and disabled. Creating an invitation list sends no messages.
 Business verification is approved. The owner confirmed successful real-sender
 API delivery from +61 466 569 225 on 7 December, with production Phone Number ID
@@ -130,8 +133,9 @@ a provider invoice cap if the configured cost ceiling is insufficient.
 Wire authoriseRecipient: access.authoriseRecipient, verified webhook onStatus:
 delivery.applyStatus, and onOptOut: createOptOutHandler(...). Register the bounded
 createMessagingCleanup scheduler and alert on review-required jobs, unresolved
-opt-outs and budget blocks. These factories remain unregistered: no live worker,
-webhook, secret or new collection access has been activated by these source tests.
+opt-outs and budget blocks. Messaging cleanup, workers and webhook factories
+remain unregistered. Ordinary private storage/access/status and its identity
+secret are deployed separately; no Meta secret or live sender was activated.
 Use backend/firebase.private-emulator.json for the private-event rules scenario;
 the registration-emulator deny-all fixture is not an authenticated rules test.
 
