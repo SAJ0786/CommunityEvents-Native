@@ -13,14 +13,16 @@ This supersedes the earlier app-only guest enrolment and host-specific consent p
   the mobile-number input and a separate optional, initially unchecked choice:
   "Send me WhatsApp reminders for this event from Community Connect Australia.
   I can unsubscribe anytime."
-- Explain that joining shares the submitted guest details with the host and is
-  not a Going RSVP. Link the privacy notice.
+- Explain that joining shares the submitted guest details with the host and
+  confirms attendance: "Joining adds you as Going. You can change your response
+  in the app." Link the privacy notice. WhatsApp permission remains separate.
 - Offer "Join guest list & continue to app". Verify the number first when needed,
   persist the guest and any explicit consent, then open the app/download link.
 - Show a saved confirmation even if the guest does not proceed to the app.
 - Web consent is for reminders for this event, not permission for future invitations.
-- Full details and RSVP are inside the app. New users install/register and then
-  return to the invited event; retain the invitation through authentication.
+- Full details and changes to attendance are inside the app. New users
+  install/register and then return to the invited event; retain the invitation
+  through authentication.
 - A webpage visit alone must not create an identified guest or an RSVP.
 
 ## SMS verification and later visits
@@ -68,12 +70,18 @@ This supersedes the earlier app-only guest enrolment and host-specific consent p
 - A signed-in user with valid recorded consent follows the invitation link directly
   to the invited event and is recorded as that event's guest, idempotently.
 - A verified web guest is saved even if they never install or log in to the app.
-  Show "No response" until they RSVP in the app. If they later authenticate with
-  the same verified number, securely link the existing guest instead of duplicating
-  it; keep the verified identity checks and event access controls.
+  Set the initial RSVP to "Going" after their explicit guest-list acceptance and
+  successful verification. If they later authenticate with the same verified
+  number, securely link the existing guest instead of duplicating it; keep the
+  verified identity checks and event access controls.
 - Do not ask that user for the same permission again. Reuse current consent and
   reflect it in Profile. Re-entry must not duplicate the guest record.
-- Joining as a guest is distinct from RSVP: do not automatically mark "Going".
+- User's latest rule supersedes the earlier "No response" default: explicit
+  acceptance to join the guest list confirms Going. Merely viewing an invitation
+  does not confirm attendance. Guests can explicitly change to Not going in the
+  app; doing so excludes them from reminders even if WhatsApp consent stays active.
+- Apply the Going default only to a newly accepted guest record. Never reset an
+  existing Not going/Maybe response to Going on repeat enrolment, login or a visit.
 - Enforce one guest record per event and normalized verified mobile number on the
   server, including repeat visits, another verified device, concurrent submissions
   and later app registration. Reuse/update the existing record atomically; do not
