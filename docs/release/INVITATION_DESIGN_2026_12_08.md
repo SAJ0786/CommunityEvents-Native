@@ -42,3 +42,21 @@ transactions, WhatsApp consent and outbound sending configuration are unchanged.
 
 Testing-channel publication and served-bundle evidence are recorded below once
 completed. Do not claim a production store release or physical-device acceptance.
+
+- Published to testing, source `175c33137774415eaef925013e3fdfc60a68fd8f`.
+- iPhone update `01a2545c-64c2-7bf5-b1f6-d9b569d757d5`, group
+  `8f4fac09-fdd7-4dba-afd0-e4d0b0f62822`, existing build 19/runtime
+  `573c81d5f3a454b864aa3081a8dce500d4e56374`.
+- Android update `01a2545c-64c2-77f6-8ef0-31f2a591bc3f`, group
+  `da240bb7-4832-4612-bf84-5b5859fe6207`, existing build 114/runtime
+  `fc827f7d76321e123f9fbdd9a05295fd470007b8`.
+- Live Expo manifests select both exact updates on testing. Downloaded launch
+  bundles match their manifest hashes and contain the redesigned navigation,
+  invitation/attendance/host sections. App Check and feature gates are preserved.
+- Activation: open the testing app online for about 30 seconds, fully close and
+  reopen. No new store binary or production store release was made.
+- Rollback is the preceding invitation-flow testing update: iPhone group
+  `f80ad37f-570f-4bc7-a811-d7c4cb0cfdcf`, Android group
+  `50f342dc-c5fe-4935-8b3f-8b4056e5f3c6`.
+- Physical-device acceptance remains pending. GitHub sync was attempted and is
+  still blocked by credential-manager authentication; commits remain local.
