@@ -109,6 +109,15 @@
       "channel": "production",
       "node": "22.23.2"
     },
+    "store-release": {
+      "extends": "production",
+      "channel": "production",
+      "distribution": "store",
+      "env": {
+        "PRIVATE_EVENTS_CLIENT_ENABLED": "true",
+        "PRIVATE_REGISTRATION_EVENTS_CLIENT_ENABLED": "false"
+      }
+    },
     "performance-audit": {
       "extends": "production",
       "autoIncrement": false,

@@ -1,0 +1,3 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(__dirname,'..');
+test('store-release is production-channel and preserves independent invitation gates',()=>{const eas=JSON.parse(fs.readFileSync(path.join(root,'eas.json')));assert.equal(eas.build['store-release'].channel,'production');assert.equal(eas.build['store-release'].env.PRIVATE_EVENTS_CLIENT_ENABLED,'true');assert.equal(eas.build['store-release'].env.PRIVATE_REGISTRATION_EVENTS_CLIENT_ENABLED,'false');assert.equal(eas.build['store-testing'].channel,'testing');});

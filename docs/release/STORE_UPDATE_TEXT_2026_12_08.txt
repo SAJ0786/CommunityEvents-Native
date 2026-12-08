@@ -1,0 +1,83 @@
+COMMUNITY CONNECT AUSTRALIA - STORE UPDATE TEXT
+
+GOOGLE PLAY - RELEASE NOTES
+Paste the text inside the language tags into the corresponding English release
+notes field. Use the English locale already configured in Play Console.
+
+<en-AU>
+Redesigned My Events and invitation cards with clearer navigation.
+Create private events and share invitation links.
+Guests can join with SMS verification; hosts can manage guest lists and attendance.
+New optional messaging consent at sign-in, with controls in Profile.
+Improved startup and notification navigation.
+</en-AU>
+
+APPLE APP STORE - WHAT'S NEW IN THIS VERSION
+
+Bring your community together with clearer event management and private invitations.
+
+- A refreshed My Events page with easier navigation between events, registrations and private invitations.
+- Redesigned invitation cards with date badges, icons and clearer event details.
+- Share private invitation links so guests can join your guest list using SMS verification.
+- View guest lists and attendance, with clearer Going, Not sure and Not going responses.
+- Optional communication preferences at sign-in and in Profile.
+- Smoother startup and improved notification navigation.
+
+APPLE APP REVIEW / GOOGLE PLAY REVIEW - PRIVATE NOTES
+Do not paste this section into public release notes.
+
+This update improves Community Connect Australia's event and invitation features.
+Personal hosts can create invitation-only events and share an invitation link.
+The web landing page shows brief event details and lets a guest verify an
+Australian mobile number using an SMS code. Joining confirms Going and creates
+one guest record per verified mobile number per event. Guests can sign into the
+app to access full private event details and change their attendance response.
+
+WhatsApp communication consent is a separate optional choice at sign-in, on Home
+for existing members who have not answered, and in Profile. Declining does not
+prevent login, viewing permitted events or RSVP. Existing choices are preserved
+unless explicitly changed. These settings collect/manage permission; automated
+WhatsApp sending is not active in this submission. WhatsApp templates, provider
+configuration and consent-based delivery require separate activation and testing.
+Any later material feature changes will follow the applicable store review rules.
+
+App member authentication uses Firebase SMS verification, not Facebook Login.
+Keep the existing valid reviewer test-account/access instructions with submission.
+
+POLICY AND SUPPORT LINKS
+
+Privacy Policy: https://siza.com.au/privacy.html
+Terms of Use: https://siza.com.au/terms.html
+Account deletion: https://siza.com.au/delete-account.html
+Support: https://siza.com.au/support.html
+Support email: support@siza.info
+
+RELEASE HANDOFF
+
+- Current source application version: 2.1.2. The public Australian Apple listing
+  reports 2.1.1 as checked on 8 December 2026. Confirm eligibility in both store
+  consoles before building; use a higher version if already released.
+- Build profile prepared for release: store-release (production OTA channel,
+  private ordinary invitations enabled, private registration rollout still off).
+- Existing iPhone build 19 and Android build 114 are testing-channel binaries;
+  do not promote those binaries as the public production release.
+- Build fresh store-release binaries containing the latest tested source and
+  complete the final real-device login/SMS/invitation checks before submission.
+- User reports invitation testing passed on one platform. The other platform
+  and the new login consent change still need final physical acceptance.
+- This text does not assert that WhatsApp automated delivery is available.
+- Production publication has not been performed by preparing this document.
+
+REFERENCE SOURCES CHECKED 8 DECEMBER 2026
+
+Expo Update and runtime compatibility:
+https://docs.expo.dev/eas-update/introduction/
+https://docs.expo.dev/eas-update/runtime-versions/
+Apple software requirements and accurate feature/release descriptions:
+https://developer.apple.com/app-store/review/guidelines/
+Google Play code update policy:
+https://support.google.com/googleplay/android-developer/answer/16559646
+Google Play release note format and length:
+https://support.google.com/googleplay/android-developer/answer/9859348
+Apple What's New field:
+https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information
