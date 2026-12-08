@@ -40,4 +40,25 @@ Protocol references:
 - https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages
 - https://docs.aws.amazon.com/social-messaging/latest/userguide/managing-event-destinations-status.html
 
+Deployment verification confirmed all eight ordinary endpoints/jobs ACTIVE with
+the private flag and secret bound. All seven callable probes without Auth/App
+Check returned 401. These probes wrote no production data. Source commit used
+for binaries: 4b4c7d8dbb11ae7e01c0ba01c79b7678dd027f6f.
+
+| Platform | Version/build | EAS build |
+|---|---|---|
+| iPhone | 2.1.2 / 19 | e1fdb942-36a1-44c2-8458-f5bdd2433dac |
+| Android | 2.1.2 / 114 | 0dc587ab-a0d6-42f9-8a79-820542dbe246 |
+
+Compiled EXConstants/app.config must show privateEventsEnabled=true and
+privateRegistrationEventsEnabled=false before either binary is submitted.
+Audit also verifies production App Check and the bundled delivery-status view.
+Store uploads are testing only, with no public release or Meta sending enabled.
+Both embedded-config audits passed; Android also passed the bundletool audit.
+Both testing submissions finished successfully:
+- iPhone/TestFlight: 76cc9a52-7b7e-40e7-8392-dbcea98a96ba.
+- Android/Play internal: f990287e-fb2b-4562-98bd-a0563628ad25.
+Store processing/tester visibility and actual phone execution remain separate.
+The web UI remains off for this feature; only its shared client contract changed.
+
 Deployment/build evidence is in C:/Users/sajja/Documents/Codex/2026-10-18/th/work.
