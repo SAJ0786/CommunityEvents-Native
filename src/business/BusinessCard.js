@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   },
   promotionBadge: { position: 'absolute', left: 7, bottom: 7, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 99, backgroundColor: colors.amberSoft },
   promotionBadgeText: { color: colors.warningText, fontSize: 8.5, fontWeight: '700' },
-  coverImage: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
+  coverImage: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   categoryArtwork: { width: 68, height: 68, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: colors.glass },
   categoryArtworkIcon: { fontSize: 34 },
   initials: { color: colors.onPrimary, fontSize: 28, fontWeight: '700', letterSpacing: 1 },

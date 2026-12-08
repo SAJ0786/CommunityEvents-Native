@@ -53,7 +53,7 @@ export default function EventAttendance({ event, expanded = false, profile }) {
     </Pressable>
     <Modal transparent visible={open} animationType="fade" statusBarTranslucent onRequestClose={() => setOpen(false)}>
       <View style={styles.overlay} accessibilityViewIsModal>
-        <Pressable style={StyleSheet.absoluteFillObject} accessibilityLabel="Close attendance choices" onPress={click => { click.stopPropagation?.(); setOpen(false); }} />
+        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close attendance choices" onPress={click => { click.stopPropagation?.(); setOpen(false); }} />
         <View style={[styles.menu, { left: anchor.x, top: anchor.y }]}>
           <ScrollView style={{ maxHeight: Math.max(100, height - anchor.y - 32) }} keyboardShouldPersistTaps="handled">
           <Text style={styles.menuTitle}>Your response</Text>

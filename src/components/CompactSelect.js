@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
   placeholder: { color: colors.muted, fontWeight: '500' },
   chevron: { color: colors.tealDark, fontSize: 18, fontWeight: '700' },
   modalRoot: { flex: 1, justifyContent: 'flex-end', backgroundColor: withAlpha(colors.navy, 0.38) },
-  backdrop: { ...StyleSheet.absoluteFillObject },
+  backdrop: { ...StyleSheet.absoluteFill },
   sheet: { maxHeight: '74%', padding: spacing.lg, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.surface, ...shadow },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.md },
   title: { flex: 1, color: colors.navy, fontSize: 20, fontWeight: '700' },

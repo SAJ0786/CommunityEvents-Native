@@ -271,7 +271,7 @@ export default function BusinessDetailsScreen({ business, promotions = [], saved
       <SupportModal visible={reportOpen} onClose={() => setReportOpen(false)} business={business} user={user} profile={profile} />
       <Modal transparent visible={contactOpen} animationType="fade" onRequestClose={() => setContactOpen(false)}>
         <View style={styles.contactModal}>
-          <Pressable style={StyleSheet.absoluteFillObject} onPress={() => setContactOpen(false)} />
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setContactOpen(false)} />
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
   saveIconActive: { color: colors.rose },
   cover: { height: 188, marginHorizontal: -spacing.lg, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   coverOrb: { position: 'absolute', width: 210, height: 210, right: -70, bottom: -115, borderRadius: 105, backgroundColor: withAlpha(colors.glassBorder, 0.12) },
-  coverImage: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
+  coverImage: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   coverFallback: { padding: 40, backgroundColor: colors.successSoft },
   coverInitials: { color: colors.onPrimary, fontSize: 58, fontWeight: '700', letterSpacing: 2 },
   logo: { width: 76, height: 76, marginTop: -38, alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderRadius: 22, backgroundColor: colors.surface, ...shadow },

@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
     backgroundColor: withAlpha(colors.navy, 0.35),
   },
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   sheet: {
     maxHeight: '78%',

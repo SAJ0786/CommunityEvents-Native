@@ -96,7 +96,7 @@ test('failed poster resolution can be retried', async () => {
 
 test('Android directory keeps result rows lazy; iOS retains the previous list and selection', () => {
   const react = { ...reactFixture(), useState: value => [value, () => {}], useMemo: fn => fn(), useEffect: () => {} };
-  const native = { Platform: { OS: 'android' }, StyleSheet: { create: x => x, absoluteFillObject: {} },
+  const native = { Platform: { OS: 'android' }, StyleSheet: { create: x => x, absoluteFill: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 } },
     useWindowDimensions: () => ({ fontScale: 1 }), FlatList: 'FlatList', View: 'View', Text: 'Text', Pressable: 'Pressable', TextInput: 'TextInput' };
   const mocks = { react, 'react-native': native, '../theme': load('src/theme.js'),
     './businessData': { filterAndRankBusinesses: ({ businesses }) => businesses },

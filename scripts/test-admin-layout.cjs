@@ -33,7 +33,7 @@ async function main() {
   const select = load('src/components/CompactSelect.js', {
     './ModalSafeArea': 'SafeAreaView',
     react,
-    'react-native': { Modal: 'Modal', Pressable: 'Pressable', SafeAreaView: 'SafeAreaView', ScrollView: 'ScrollView', Text: 'Text', View: 'View', StyleSheet: { create: value => value, absoluteFillObject: {} } },
+    'react-native': { Modal: 'Modal', Pressable: 'Pressable', SafeAreaView: 'SafeAreaView', ScrollView: 'ScrollView', Text: 'Text', View: 'View', StyleSheet: { create: value => value, absoluteFill: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 } } },
     '../theme': require('./theme-fixture.cjs'),
   }).default;
   const flatten = node => !node || typeof node !== 'object' ? [] : [node, ...(node.children || []).flatMap(flatten)];

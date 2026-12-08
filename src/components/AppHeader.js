@@ -351,7 +351,7 @@ const styles = StyleSheet.create({
     backgroundColor: withAlpha(colors.overlay, 0.18),
   },
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   menuShell: {
     flex: 1,

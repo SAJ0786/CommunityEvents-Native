@@ -132,7 +132,7 @@ export default function BusinessNotificationsScreen({ user, profile, onBack, ren
       ))}
       <Modal transparent visible={Boolean(appealNotice)} animationType="fade" onRequestClose={() => setAppealNotice(null)}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalBackdrop}>
-          <Pressable style={StyleSheet.absoluteFillObject} onPress={() => setAppealNotice(null)} />
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setAppealNotice(null)} />
           <ScrollView automaticallyAdjustKeyboardInsets={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
           <View style={styles.appealCard}><Text style={styles.appealTitle}>Appeal moderation decision</Text><Text style={styles.emptyText}>Explain why the business should be eligible to remain listed. The original decision and this appeal are retained.</Text><TextInput value={appealText} onChangeText={setAppealText} multiline maxLength={2500} placeholder="Grounds for appeal…" placeholderTextColor={colors.muted} style={styles.appealInput} /><Pressable disabled={appealBusy || appealText.trim().length < 20} onPress={submitAppeal} style={[styles.appealSubmit, (appealBusy || appealText.trim().length < 20) && styles.disabled]}><Text style={styles.appealSubmitText}>{appealBusy ? 'Submitting…' : 'Submit Appeal'}</Text></Pressable><Pressable onPress={() => setAppealNotice(null)} style={styles.appealCancel}><Text style={styles.appealCancelText}>Cancel</Text></Pressable></View>
           </ScrollView>

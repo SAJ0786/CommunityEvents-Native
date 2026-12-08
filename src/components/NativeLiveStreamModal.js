@@ -890,9 +890,9 @@ const minimiseStream = () => {
 }
 
 const styles = StyleSheet.create({
-  overlayLayer: { ...StyleSheet.absoluteFillObject, zIndex: 1000, elevation: 1000 },
+  overlayLayer: { ...StyleSheet.absoluteFill, zIndex: 1000, elevation: 1000 },
   root: { flex: 1, backgroundColor: colors.background },
-  endingOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 20, elevation: 20, backgroundColor: colors.background, justifyContent: 'center', padding: spacing.lg, gap: spacing.md },
+  endingOverlay: { ...StyleSheet.absoluteFill, zIndex: 20, elevation: 20, backgroundColor: colors.background, justifyContent: 'center', padding: spacing.lg, gap: spacing.md },
   streamHostHidden: {
   opacity: 0,
 },
@@ -971,7 +971,7 @@ floatingStreamExpand: {
   secondaryButtonText: { color: colors.tealDark, fontSize: typography.cardTitle.fontSize, fontWeight: '700' },
   cameraStage: { flex: 1, backgroundColor: colors.overlay },
   camera: { flex: 1, alignSelf: 'stretch', backgroundColor: colors.overlay },
-  controlsWakeLayer: { ...StyleSheet.absoluteFillObject, zIndex: 2 },
+  controlsWakeLayer: { ...StyleSheet.absoluteFill, zIndex: 2 },
   liveBadge: { position: 'absolute', top: spacing.md, left: spacing.md, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 99, backgroundColor: withAlpha(colors.overlay, 0.72) },
   liveBadgeMinimized: { top: 7, left: 7, paddingHorizontal: 7, paddingVertical: 5 },
   liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.borderStrong },

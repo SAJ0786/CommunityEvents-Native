@@ -625,7 +625,7 @@ export default function EventDetailsModal({
 
 const styles = StyleSheet.create({
   modalRoot: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     flex: 1,
     justifyContent: 'flex-end',
     backgroundColor: withAlpha(colors.navy, 0.36),
@@ -633,12 +633,12 @@ const styles = StyleSheet.create({
     elevation: 1000,
   },
   inlineOverlayLayer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 1000,
     elevation: 1000,
   },
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   sheet: {
     height: '78%',
@@ -869,7 +869,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   overlayBackdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   overlayCard: {
     width: '100%',
@@ -1012,7 +1012,7 @@ const styles = StyleSheet.create({
     backgroundColor: withAlpha(colors.mediaBackground, 0.92),
   },
   posterBackdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   posterModalContent: {
     width: '100%',

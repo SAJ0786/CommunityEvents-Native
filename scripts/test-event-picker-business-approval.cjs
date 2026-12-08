@@ -93,7 +93,7 @@ function testPicker() {
   const Picker = load('src/components/EventDateTimePicker.js', {
     './ModalSafeArea': 'SafeAreaView',
     react,
-    'react-native': { ...native, Platform: platform, Keyboard: { dismiss: () => dismissals++ }, StyleSheet: { create: x => x, absoluteFillObject: {} } },
+    'react-native': { ...native, Platform: platform, Keyboard: { dismiss: () => dismissals++ }, StyleSheet: { create: x => x, absoluteFill: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 } } },
     '@react-native-community/datetimepicker': 'NativePicker',
     '../theme': require('./theme-fixture.cjs'),
   }).default;

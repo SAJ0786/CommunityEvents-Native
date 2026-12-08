@@ -17,7 +17,7 @@ export default function EventDateTimePicker({ value, mode, title, minimumDate, o
   return (
     <Modal transparent visible animationType="slide" presentationStyle="overFullScreen" onRequestClose={onClose}>
       <SafeAreaView style={styles.root}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cancel date or time selection" style={StyleSheet.absoluteFillObject} onPress={onClose} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Cancel date or time selection" style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={styles.sheet} accessibilityViewIsModal>
           <Text accessibilityRole="header" style={styles.title}>{title}</Text>
           <ScrollView bounces={false} keyboardShouldPersistTaps="handled">

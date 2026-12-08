@@ -113,8 +113,8 @@ export default function AccountMenuSheet({ visible, activeModule = 'events', isG
 }
 
 const styles = StyleSheet.create({
-  layer: { ...StyleSheet.absoluteFillObject, zIndex: 80, elevation: 80, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: withAlpha(colors.navy, 0.46) },
+  layer: { ...StyleSheet.absoluteFill, zIndex: 80, elevation: 80, justifyContent: 'flex-end' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: withAlpha(colors.navy, 0.46) },
   scroll: { flexShrink: 1 },
   sheet: { maxHeight: '72%', borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderWidth: 1, borderBottomWidth: 0, borderColor: colors.glassBorder, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, backgroundColor: withAlpha(colors.onPrimary, 0.97), ...shadow },
   dragZone: { paddingTop: spacing.xs, paddingBottom: spacing.xs },

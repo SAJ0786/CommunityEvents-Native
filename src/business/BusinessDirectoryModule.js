@@ -963,7 +963,7 @@ const styles = StyleSheet.create({
   promotionList: { gap: spacing.md },
   promotionCard: { overflow: 'hidden', borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.surface, ...shadow },
   promotionVisual: { height: 102, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.amberSoft },
-  promotionImage: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
+  promotionImage: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   promotionIcon: { fontSize: 32 },
   boostedPill: { position: 'absolute', left: spacing.md, top: spacing.md, borderRadius: 99, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: colors.gold },
   boostedText: { color: colors.warningText, fontSize: typography.eyebrow.fontSize, fontWeight: '700' },
