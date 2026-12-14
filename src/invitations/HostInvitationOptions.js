@@ -3,6 +3,7 @@ import {ActivityIndicator,FlatList,Modal,Pressable,StyleSheet,Text,TextInput,Vie
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {privateEvents} from './client';
 import {readInviteeContacts} from './phoneContacts';
+import {filterInviteeContacts,normaliseInviteePhone} from './model';
 import {colors,radius,spacing,typography} from '../theme';
 
 export function invitationSelection(value,row){
@@ -41,7 +42,14 @@ export default function HostInvitationOptions({value=[],onChange,onShare,shareAf
   };
   const toggle=row=>{try{onChange(invitationSelection(value,row));setError('');}catch(e){setError(e.message);}};
   const available=[...new Map([...rows,...matches].map(row=>[row.phone,row])).values()];
-  const visible=(mode==='contacts'?contacts:mode==='selected'?value:available).filter(row=>`${row.name} ${row.phone}`.toLowerCase().includes(search.toLowerCase()));
+  const visible=filterInviteeContacts(mode==='contacts'?contacts:mode==='selected'?value:available,search);
+  let exactPhone=null;try{exactPhone=normaliseInviteePhone(search);}catch{/* Incomplete searches only filter the local list. */}
+  const checkNumber=async()=>{
+    if(!exactPhone)return;
+    const result=await run(()=>privateEvents.findInvitees({source:'contacts',numbers:[exactPhone]}));
+    if(result){setSending(result.sendingEnabled);setMode('matches');setMatches(old=>[...new Map([...old,...result.members].map(row=>[row.phone,row])).values()]);
+      if(!result.members.length)setError('No eligible opted-in member is available for that number. You can share the invitation yourself.');}
+  };
   return <View style={styles.group}>
     <Text style={styles.title}>Choose how to invite</Text>
     <Pressable accessibilityRole="button" accessibilityLabel="Choose opted-in app members" disabled={disabled} onPress={()=>{setOpen(true);void previous();}} style={[styles.option,disabled&&styles.disabled]}>
@@ -64,7 +72,9 @@ export default function HostInvitationOptions({value=[],onChange,onShare,shareAf
           <View style={styles.tabs}><Pressable accessibilityRole="button" disabled={busy} onPress={()=>previous()} style={styles.tab}><Text style={styles.link}>Previous guests</Text></Pressable><Pressable accessibilityRole="button" disabled={busy} onPress={chooseContacts} style={styles.tab}><Text style={styles.link}>Check contacts</Text></Pressable></View>
           {sending===false?<Text style={styles.notice}>Choose members now. Automated sending is awaiting final setup.</Text>:null}
           {mode==='contacts'?<Text style={styles.help}>Select up to 50 contacts, then check who is available for an automated invitation. Contact names are not uploaded.</Text>:null}
-          <TextInput accessibilityLabel="Search invitation contacts" value={search} onChangeText={setSearch} placeholder="Search name or mobile number" autoCorrect={false} style={styles.input}/>
+          <TextInput accessibilityLabel="Search invitation contacts" value={search} onChangeText={setSearch} placeholder="Search name or enter a full mobile number" autoCorrect={false} style={styles.input}/>
+          {exactPhone&&!available.some(row=>row.phone===exactPhone)?<Pressable accessibilityRole="button" accessibilityLabel="Check this mobile number" disabled={busy} onPress={checkNumber} style={styles.tab}><Text style={styles.link}>Check this mobile number</Text></Pressable>:null}
+          <Text style={styles.help}>Search filters the available list. To find someone new, check selected contacts or enter their full mobile number and tap Check this mobile number.</Text>
           {error?<Text accessibilityRole="alert" style={styles.error}>{error}</Text>:null}
           {busy?<ActivityIndicator color={colors.tealDark}/>:null}
           <Text style={styles.title}>{mode==='contacts'?`Phone contacts (${visible.length})`:mode==='selected'?`Selected members (${visible.length})`:`Available members (${visible.length})`}</Text>

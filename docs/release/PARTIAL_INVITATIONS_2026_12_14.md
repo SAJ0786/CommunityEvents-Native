@@ -1,5 +1,23 @@
 # Member invitations and personal sharing
 
+## Known-number search correction, 14 December
+
+A targeted read-only diagnostic confirmed that the reported guest has an active,
+complete verified account and current matching-UID WhatsApp invitation consent.
+No account, consent or guest-list records were changed by the diagnostic.
+The member picker previously compared local 04 searches literally against +614
+numbers, and its initial list contains previous guests and explicitly checked
+contacts rather than every opted-in account. The shared search helper now accepts
+local/international/formatted numbers and preserves the full untruncated list.
+Hosts may also enter a complete known AU mobile and explicitly press Check this
+mobile number. It uses the existing consent-protected selected-contact lookup;
+typing alone does not query accounts, names are not uploaded, and a successful
+match is not automatically selected or invited. No global directory is exposed.
+No new backend deployment, native dependencies, permissions or build is required.
+15 focused native tests and actual UI adapter checks at 320/390/768px passed,
+including local-number filtering, no query while typing and exact-number lookup.
+The 333 web tests passed with the shared helper kept identical.
+
 Hosts have two choices on ordinary invitation-only event creation/editing and
 Manage invitation. The app-member picker shows names and verified AU mobile
 numbers in a scrollable multi-select tray. Available previous-guest/contact

@@ -12,6 +12,15 @@ test('contacts normalise/deduplicate, match names or local/international phones 
  assert.throws(()=>addInviteeNumbers(Array.from({length:50},(_,i)=>'+614'+String(i).padStart(8,'0')),['0499999999']),/at most 50/);
  assert.throws(()=>normaliseInviteePhone('+15551234567'),/Australian/);
 });
+
+test('member search accepts local, international and formatted AU numbers without truncating the available list',async()=>{
+ const {filterInviteeContacts,normaliseInviteePhone}=await load('src/invitations/model.js');
+ const rows=[{name:'New Known Guest',phone:'+61496500001'},...Array.from({length:120},(_,i)=>({name:'Available member '+i,phone:'+614'+String(10000000+i)}))];
+ for(const search of ['0496500001','0496','+61 496 500 001','61496500001',' new known guest '])assert.deepEqual(filterInviteeContacts(rows,search),[rows[0]]);
+ assert.equal(filterInviteeContacts(rows,'').length,121);
+ assert.equal(normaliseInviteePhone('0496 500 001'),rows[0].phone);
+ assert.deepEqual(filterInviteeContacts(rows,'unknown person'),[]);
+});
 test('disabled clients make no calls, sends are absent and caller identity cannot enter request envelopes',async()=>{
  const {createPrivateEventsClient}=await load('src/invitations/privateClient.js'),calls=[];
  const call=async(...args)=>{calls.push(args);return {data:{saved:true}};};
