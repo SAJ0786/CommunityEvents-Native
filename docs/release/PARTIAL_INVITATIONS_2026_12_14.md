@@ -72,3 +72,31 @@ does not replace physical-device acceptance. All QA guests/provider responses
 are synthetic; no production user records or real SMS/WhatsApp messages used.
 
 Deployment, emulator and OTA publication evidence follows after verification.
+
+## Verified publication, 14 December 2026
+
+- Implementation commit `0c935db`; full-list UI refinement `abf29fd`.
+- Matching and selection callables deployed in australia-southeast1. Both are
+  ACTIVE, reject unauthenticated probes with HTTP 401, bind the existing phone
+  identity secret, and retain PRIVATE_EVENTS_ENABLED=true. Outbound is false.
+- Isolated Firestore emulator completed successfully after reducing duplicate
+  writes. Eight simultaneous selections produce one UID-bound guest, one event
+  revision increment and one stub send. Repeated selection preserves RSVP;
+  withdrawn consent excludes the member. No real messages sent.
+- ios testing update `01a2722b-31b8-7f7d-a299-3ca29afd0223`, group `7765f486-3ddc-491f-8132-7ade7166f006`, runtime `573c81d5f3a454b864aa3081a8dce500d4e56374`.
+- android testing update `01a2722b-31b8-7dde-89cb-9f892b4d59e7`, group `2f366228-3bc6-429a-98e7-f7e56708cfc4`, runtime `fc827f7d76321e123f9fbdd9a05295fd470007b8`.
+- Both live Expo manifests and downloaded bundle hashes verified, including
+  both invitation choices, available-list and matching/selection client code.
+  Existing App Check/private-event gates preserved.
+- Existing testing-profile configuration was used to match builds 19/114;
+  fingerprints matched both installed native runtimes without runtime overrides.
+  The store-release profile was restored afterwards. No new store build.
+- Web API contract commit `1382c54`; 333 tests and unified web build passed.
+- Rollback: prior login-consent testing groups iOS
+  `757c04bd-a0c9-4a93-b24d-f6ba5588fedc`, Android
+  `ea43c303-00e0-4cb7-bb0c-4f0fd9a6fb98`.
+- Open testing app online for 30 seconds, fully close and reopen. Test either
+  Add Event > personal organiser > Invitation only, or My invitations > Hosting
+  > Manage invitation. Final physical iPhone/Android acceptance remains pending.
+- No public store release, web hosting change, real outbound message, worker,
+  webhook or reminder activation was performed.
