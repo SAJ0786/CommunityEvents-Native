@@ -2,7 +2,10 @@
 
 Hosts have two choices on ordinary invitation-only event creation/editing and
 Manage invitation. The app-member picker shows names and verified AU mobile
-numbers in a scrollable multi-select tray. Personal sharing generates the
+numbers in a scrollable multi-select tray. Available previous-guest/contact
+matches are combined and visible before typing; search filters the list. Native
+FlatList virtualizes large lists without a 100-member display cutoff. Older
+previous-event pages load through the explicit Load more button. Personal sharing generates the
 existing signed invitation link for the host's WhatsApp, SMS or email. An optional
 form checkbox opens the share sheet after saving. Cancellation never reports a
 message as sent or removes the saved event. Failures after saving return to the

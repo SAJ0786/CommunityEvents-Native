@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Modal,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
+import {ActivityIndicator,FlatList,Modal,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {privateEvents} from './client';
 import {readInviteeContacts} from './phoneContacts';
@@ -20,6 +20,7 @@ export function invitationResultMessage(result){
 }
 export default function HostInvitationOptions({value=[],onChange,onShare,shareAfterSave=false,onShareAfterSaveChange,disabled=false}){
   const [open,setOpen]=useState(false),[mode,setMode]=useState('previous'),[rows,setRows]=useState([]),[contacts,setContacts]=useState([]),[checked,setChecked]=useState([]);
+  const [matches,setMatches]=useState([]);
   const [search,setSearch]=useState(''),[cursor,setCursor]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[sending,setSending]=useState(null);
   const generation=useRef(0);
   useEffect(()=>()=>{generation.current++;},[]);
@@ -31,15 +32,16 @@ export default function HostInvitationOptions({value=[],onChange,onShare,shareAf
     if(result){setSending(result.sendingEnabled);setRows(old=>more?[...new Map([...old,...result.members].map(row=>[row.phone,row])).values()]:result.members);setCursor(result.nextCursor);}
   };
   const chooseContacts=async()=>{
-    setMode('contacts');setSearch('');setChecked([]);setRows([]);
+    setMode('contacts');setSearch('');setChecked([]);
     const result=await run(readInviteeContacts);if(result)setContacts(result.contacts);
   };
   const checkContacts=async()=>{
     const result=await run(()=>privateEvents.findInvitees({source:'contacts',numbers:checked}));
-    if(result){setSending(result.sendingEnabled);setRows(result.members);setMode('matches');setSearch('');setContacts([]);setChecked([]);}
+    if(result){setSending(result.sendingEnabled);setMatches(old=>[...new Map([...old,...result.members].map(row=>[row.phone,row])).values()]);setMode('matches');setSearch('');setContacts([]);setChecked([]);}
   };
   const toggle=row=>{try{onChange(invitationSelection(value,row));setError('');}catch(e){setError(e.message);}};
-  const visible=(mode==='contacts'?contacts:mode==='selected'?value:rows).filter(row=>`${row.name} ${row.phone}`.toLowerCase().includes(search.toLowerCase()));
+  const available=[...new Map([...rows,...matches].map(row=>[row.phone,row])).values()];
+  const visible=(mode==='contacts'?contacts:mode==='selected'?value:available).filter(row=>`${row.name} ${row.phone}`.toLowerCase().includes(search.toLowerCase()));
   return <View style={styles.group}>
     <Text style={styles.title}>Choose how to invite</Text>
     <Pressable accessibilityRole="button" accessibilityLabel="Choose opted-in app members" disabled={disabled} onPress={()=>{setOpen(true);void previous();}} style={[styles.option,disabled&&styles.disabled]}>
@@ -65,14 +67,13 @@ export default function HostInvitationOptions({value=[],onChange,onShare,shareAf
           <TextInput accessibilityLabel="Search invitation contacts" value={search} onChangeText={setSearch} placeholder="Search name or mobile number" autoCorrect={false} style={styles.input}/>
           {error?<Text accessibilityRole="alert" style={styles.error}>{error}</Text>:null}
           {busy?<ActivityIndicator color={colors.tealDark}/>:null}
-          <ScrollView style={{flex:1,minHeight:0}} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
-            {visible.slice(0,100).map(row=>{const selected=mode==='contacts'?checked.includes(row.phone):value.some(item=>item.phone===row.phone);return <Pressable key={row.phone} accessibilityRole="checkbox" accessibilityLabel={`${row.name}, ${row.phone}`} accessibilityState={{checked:selected}} disabled={busy}
+          <Text style={styles.title}>{mode==='contacts'?`Phone contacts (${visible.length})`:mode==='selected'?`Selected members (${visible.length})`:`Available members (${visible.length})`}</Text>
+          <FlatList style={{flex:1,minHeight:0}} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" data={visible} keyExtractor={row=>row.phone} extraData={{value,checked,mode}} renderItem={({item:row})=>{const selected=mode==='contacts'?checked.includes(row.phone):value.some(item=>item.phone===row.phone);return <Pressable key={row.phone} accessibilityRole="checkbox" accessibilityLabel={`${row.name}, ${row.phone}`} accessibilityState={{checked:selected}} disabled={busy}
               onPress={()=>{if(mode==='contacts'){if(!selected&&checked.length>=50){setError('Choose up to 50 contacts to check.');return;}setChecked(old=>selected?old.filter(phone=>phone!==row.phone):[...old,row.phone]);}else toggle(row);}}
-              style={[styles.member,selected&&styles.selected]}><MaterialCommunityIcons name={selected?'checkbox-marked':'checkbox-blank-outline'} color={colors.tealDark} size={24}/><View style={styles.copy}><Text style={styles.title}>{row.name}</Text><Text style={styles.help}>{row.phone}</Text></View></Pressable>;})}
-            {!busy&&!visible.length?<Text style={styles.help}>{mode==='contacts'?'No matching phone contacts.':mode==='selected'?'No members selected yet.':'No matching opted-in members found. Check selected contacts or use Share invitation yourself.'}</Text>:null}
-            {visible.length>100?<Text style={styles.help}>Search to narrow this list.</Text>:null}
-            {mode==='previous'&&cursor?<Pressable accessibilityRole="button" disabled={busy} onPress={()=>previous(true)} style={styles.tab}><Text style={styles.link}>Load more previous guests</Text></Pressable>:null}
-          </ScrollView>
+              style={[styles.member,selected&&styles.selected]}><MaterialCommunityIcons name={selected?'checkbox-marked':'checkbox-blank-outline'} color={colors.tealDark} size={24}/><View style={styles.copy}><Text style={styles.title}>{row.name}</Text><Text style={styles.help}>{row.phone}</Text></View></Pressable>;}}
+            ListEmptyComponent={!busy?<Text style={styles.help}>{mode==='contacts'?'No matching phone contacts.':mode==='selected'?'No members selected yet.':'No matching opted-in members found. Check selected contacts or use Share invitation yourself.'}</Text>:null}
+            ListFooterComponent={(mode==='previous'||mode==='matches')&&cursor?<Pressable accessibilityRole="button" disabled={busy} onPress={()=>previous(true)} style={styles.tab}><Text style={styles.link}>Load more previous guests</Text></Pressable>:null}
+          />
           {mode==='contacts'?<Pressable accessibilityRole="button" disabled={busy||!checked.length} onPress={checkContacts} style={[styles.done,(busy||!checked.length)&&styles.disabled]}><Text style={styles.doneText}>Check selected contacts ({checked.length})</Text></Pressable>:<Pressable accessibilityRole="button" onPress={close} style={styles.done}><Text style={styles.doneText}>Done · {value.length} selected</Text></Pressable>}
         </View>
       </View>
