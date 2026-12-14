@@ -118,3 +118,17 @@ Deployment, emulator and OTA publication evidence follows after verification.
   > Manage invitation. Final physical iPhone/Android acceptance remains pending.
 - No public store release, web hosting change, real outbound message, worker,
   webhook or reminder activation was performed.
+
+## Verified known-number correction OTA
+
+- Source commit `ca1e6be`; both existing native runtimes matched before publishing.
+- ios: update `01a27237-5a76-73f6-af7d-30ac4347b768`, group `e3f9f791-5827-418e-93f2-1753ed065af2`, runtime `573c81d5f3a454b864aa3081a8dce500d4e56374`.
+- android: update `01a27237-5a76-717c-a9b6-01e6e725b419`, group `d8e20d50-4075-4b10-bf27-e2908d467dac`, runtime `fc827f7d76321e123f9fbdd9a05295fd470007b8`.
+- Served manifests, bundle hashes, new exact-number action and search labels
+  verified on testing. App Check and feature gates retained; production release
+  profile restored. No new native build or backend deployment.
+- Web helper source commit `e37b516`; 333 web tests and unified build passed.
+- Guest picker: enter the full AU mobile, tap Check this mobile number if the
+  guest is not already shown, then explicitly select the returned eligible row.
+- No consent/user record was modified by diagnostic reads; no invitation sent.
+  Automated business sending remains off pending approval/provider setup.
