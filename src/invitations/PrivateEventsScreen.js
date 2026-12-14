@@ -4,12 +4,17 @@ import * as Clipboard from 'expo-clipboard';
 import { privateEvents, PRIVATE_REGISTRATION_EVENTS_ENABLED } from './client';
 import { firebaseRegistration } from '../registration/firebaseRegistration';
 import InvitationWorkspaceView from './InvitationWorkspaceView';
+import {invitationResultMessage} from './HostInvitationOptions';
 
-export default function PrivateEventsScreen({ initialEventId=null, initialScope='invited', profile, onBack, onEdit, onPublished, onOpenRegistration }) {
+export default function PrivateEventsScreen({ initialEventId=null, initialScope='invited', notice='', profile, onBack, onEdit, onPublished, onOpenRegistration }) {
   const [scope,setScope]=useState(initialScope),[rows,setRows]=useState([]),[cursor,setCursor]=useState(null),[eventId,setEventId]=useState(initialEventId),[detail,setDetail]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const generation=useRef(0),mounted=useRef(true);
   const [delivery,setDelivery]=useState(null),[deliveryError,setDeliveryError]=useState('');
   const [guestsOpen,setGuestsOpen]=useState(false);
+  const [selectedMembers,setSelectedMembers]=useState([]);
+  const [inviteResult,setInviteResult]=useState('');
+  const inviteMembers=()=>act(async()=>{const result=await privateEvents.inviteMembers(eventId,selectedMembers.map(row=>row.phone));setInviteResult(invitationResultMessage(result));setSelectedMembers([]);
+    try{setDelivery(await privateEvents.status(eventId));}catch{setDeliveryError('Refresh the guest list to see the latest status.');}});
   const shareInvitation=async(copy=false)=>{
     setError('');try{const result=await privateEvents.invitationLink(eventId);
       if(copy){await Clipboard.setStringAsync(result.url);Alert.alert('Invitation link copied');}
@@ -38,7 +43,7 @@ export default function PrivateEventsScreen({ initialEventId=null, initialScope=
     return()=>{active=false;clearInterval(timer);};
   },[eventId,detail?.rights.canManage]);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;generation.current++;};},[]);
-  useEffect(()=>{setDetail(null);setRows([]);setCursor(null);void loadRef.current();},[eventId,scope]);
+  useEffect(()=>{setDetail(null);setRows([]);setCursor(null);setSelectedMembers([]);setInviteResult('');void loadRef.current();},[eventId,scope]);
   useEffect(()=>{const sub=AppState.addEventListener('change',state=>{if(state==='background'){generation.current++;setDetail(null);setRows([]);}if(state==='active'){setDetail(null);void loadRef.current();}});return()=>sub.remove();},[]);
   const act=async operation=>{setBusy(true);setError('');try{await operation();await loadRef.current();}catch(failure){if(mounted.current)setError(failure.message || 'The event could not be updated.');}finally{if(mounted.current)setBusy(false);}};
   const confirm=(action,row=detail?.event)=>{
@@ -50,6 +55,7 @@ export default function PrivateEventsScreen({ initialEventId=null, initialScope=
   };
   return <InvitationWorkspaceView scope={scope} rows={rows} cursor={cursor} eventId={eventId} detail={detail} busy={busy} error={error}
     delivery={delivery} deliveryError={deliveryError} guestsOpen={guestsOpen} registrationEnabled={PRIVATE_REGISTRATION_EVENTS_ENABLED} profile={profile}
+    selectedMembers={selectedMembers} onSelectedMembers={setSelectedMembers} onInviteMembers={inviteMembers} inviteResult={inviteResult||notice}
     onBack={()=>eventId?setEventId(null):onBack?.()} onScope={setScope}
     onOpen={row=>scope==='registration'?onOpenRegistration?.(row):setEventId(row.id)} onDeleteRow={row=>confirm('delete',row)}
     onMore={()=>load(true)} onRetry={()=>load()} onEdit={()=>onEdit?.({...detail.event,invitedNumbers:detail.numbers})}

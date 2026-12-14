@@ -1,4 +1,11 @@
 > Current URL target (7 December): https://communityconnect.siza.com.au.
+>
+> 14 December: selected opted-in members and personal sharing are implemented.
+> See docs/release/PARTIAL_INVITATIONS_2026_12_14.md for the current activation
+> boundary. Matching is limited to selected contacts and owner-bound prior
+> guests. New send, worker, webhook and cleanup wiring is gated off pending Meta
+> review and provider setup; historical unregistered-factory notes below describe
+> the previous staging state.
 > The template approval example now uses this domain. An already submitted or
 > approved Meta template is not changed by editing this file; verify its actual
 > button URL and obtain approval before sending with the new domain.

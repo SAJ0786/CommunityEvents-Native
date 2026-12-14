@@ -4,13 +4,14 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import MemberPageHeader from '../components/MemberPageHeader';
 import {InvitationAction as Action,InvitationBadge,InvitationEmptyState,InvitationEventCard,InvitationTabs,AttendanceChoices,attendanceOptions} from './InvitationPresentation';
 import {invitationDeliveryStatus} from './deliveryStatus';
+import HostInvitationOptions from './HostInvitationOptions';
 import {colors,radius,shadow,spacing,typography,withAlpha} from '../theme';
 
 function SectionTitle({icon,children}){return <View style={styles.sectionTitle}><View style={styles.sectionIcon}><MaterialCommunityIcons name={icon} size={19} color={colors.blue}/></View><Text style={styles.sectionText}>{children}</Text></View>;}
 function DetailLine({icon,label,children}){return <View style={styles.detailRow}><MaterialCommunityIcons name={icon} size={20} color={colors.blue}/><View style={styles.detailCopy}><Text style={styles.detailLabel}>{label}</Text><Text style={styles.text}>{children}</Text></View></View>;}
 function AttendanceSummary({totals}){return <View style={styles.metrics}>{attendanceOptions.map(option=><View key={option.value} style={[styles.metric,{backgroundColor:option.tint}]}><MaterialCommunityIcons name={option.icon} size={19} color={option.ink}/><Text style={[styles.metricCount,{color:option.ink}]}>{totals[option.value]||0}</Text><Text style={styles.metricLabel}>{option.label}</Text></View>)}</View>;}
 
-export default function InvitationWorkspaceView({scope,rows,cursor,eventId,detail,busy,error,delivery,deliveryError,guestsOpen,registrationEnabled,profile,onBack,onScope,onOpen,onDeleteRow,onMore,onRetry,onEdit,onRespond,onShare,onCopy,onGuests,onCloseGuests,onVisibility,onPublish,onDelete}){
+export default function InvitationWorkspaceView({scope,rows,cursor,eventId,detail,busy,error,delivery,deliveryError,guestsOpen,registrationEnabled,profile,onBack,onScope,onOpen,onDeleteRow,onMore,onRetry,onEdit,onRespond,onShare,onCopy,onGuests,onCloseGuests,onVisibility,onPublish,onDelete,selectedMembers=[],onSelectedMembers,onInviteMembers,inviteResult=''}){
  const [moreOpen,setMoreOpen]=useState(false);
  const event=detail?.event;
  const options=[{value:'invited',label:'Invited',icon:'email-open-outline'},
@@ -49,13 +50,14 @@ export default function InvitationWorkspaceView({scope,rows,cursor,eventId,detai
    {detail.rights.canManage?<>
     <View style={styles.panel}>
      <SectionTitle icon="email-plus-outline">Bring your guests together</SectionTitle>
-     <Text style={styles.muted}>Share your private invitation. Guests join as Going and choose whether they want WhatsApp reminders.</Text>
-     <Action variant="primary" icon="share-variant-outline" disabled={busy||event.hidden} onPress={onShare}>Share invitation</Action>
+     <HostInvitationOptions value={selectedMembers} onChange={onSelectedMembers} onShare={onShare} disabled={busy||event.hidden}/>
+     {selectedMembers.length?<Action variant="primary" icon="whatsapp" disabled={busy||event.hidden} onPress={onInviteMembers}>Invite selected members ({selectedMembers.length})</Action>:null}
+     {inviteResult?<Text accessibilityRole="alert" style={styles.noticeText}>{inviteResult}</Text>:null}
      <Action icon="content-copy" disabled={busy||event.hidden} onPress={onCopy}>Copy invitation link</Action>
      <Pressable accessibilityRole="button" accessibilityLabel={`View guests, ${guestCount} of 50`} onPress={onGuests} style={({pressed})=>[styles.guestLink,pressed&&styles.pressed]}>
       <View style={styles.guestIcon}><MaterialCommunityIcons name="account-multiple-outline" color={colors.blue} size={25}/></View><View style={styles.guestCopy}><Text style={styles.sectionText}>View guests</Text><Text style={styles.small}>Attendance & reminder preferences</Text></View><Text style={styles.guestNumber}>{guestCount}/50</Text><MaterialCommunityIcons name="chevron-right" color={colors.blue} size={22}/>
      </Pressable>
-     <View style={styles.notice}><MaterialCommunityIcons name="whatsapp" color={colors.warningText} size={20}/><Text style={styles.noticeText}>Reminder preferences are saved. WhatsApp sending is awaiting final setup.</Text></View>
+     <Text style={styles.small}>Selecting members adds them as invited. Guests choose their attendance in the app; accepting the shared invitation link confirms Going.</Text>
      {deliveryError?<Text accessibilityRole="alert" style={styles.error}>{deliveryError}</Text>:null}
     </View>
     <View style={styles.panel}><SectionTitle icon="calendar-edit">Manage event</SectionTitle>

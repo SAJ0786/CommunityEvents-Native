@@ -54,12 +54,14 @@ function createInvitationDelivery({ db, client, authoriseEvent, authoriseRecipie
     });
   }
 
-  async function queue(context) {
+  async function queue(context, selectedPhones = null) {
     checkEnabled();
+    if(selectedPhones!==null&&(!Array.isArray(selectedPhones)||!selectedPhones.length||selectedPhones.length>50))throw new InvitationError('invalid-invitees','Choose up to 50 guests.');
+    const selection=selectedPhones===null?null:[...new Set(selectedPhones.map(normalisePhone))];
     return db.runTransaction(async tx => {
       const current = await event(tx, context);
       const list = (await tx.get(listRef(context.kind, context.eventId))).data();
-      const phones = list?.phones || [];
+      const phones = selection===null?(list?.phones || []):selection.filter(phone=>list?.phones?.includes(phone));
       if (!phones.length || phones.length > 50) throw new InvitationError('invalid-invitees', 'Save the invitation list first.');
       const reads = [];
       for (const phone of phones) {
@@ -72,7 +74,7 @@ function createInvitationDelivery({ db, client, authoriseEvent, authoriseRecipie
       for (const item of reads) {
         // A request ID supplied by the caller cannot create another send. The
         // immutable event+phone key prevents double taps/concurrent retries.
-        if (item.previous && TERMINAL.has(item.previous.state)) { result.alreadyAttempted++; continue; }
+        if (item.previous && (item.previous.state==='pending'||TERMINAL.has(item.previous.state))) { result.alreadyAttempted++; continue; }
         const state = item.permitted ? 'pending' : 'consent-required';
         result[state === 'pending' ? 'queued' : 'consentRequired']++;
         tx.set(item.ref, { kind: context.kind, eventId: context.eventId, ownerUid: context.actorUid,
@@ -139,6 +141,7 @@ function createInvitationDelivery({ db, client, authoriseEvent, authoriseRecipie
       if (!current?.attemptId || current.phone !== phone || current.messageId && current.messageId !== status.id) return false;
       if ((RANK[status.status] ?? -1) <= (RANK[current.state] ?? -1)) return false;
       tx.set(ref, { ...current, messageId: status.id, state: status.status, updatedAt: now(),
+        ...(status.status==='delivered'?{deliveredAt:current.deliveredAt||now()}:status.status==='read'?{deliveredAt:current.deliveredAt||now(),readAt:current.readAt||now()}:{}),
         ...(status.status === 'failed' ? { providerCode: Number.isSafeInteger(status.errors?.[0]?.code) ? status.errors[0].code : null } : {}) });
       return true;
     });

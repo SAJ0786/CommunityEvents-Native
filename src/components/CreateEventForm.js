@@ -47,6 +47,7 @@ import { currentHijriEventDate, resolveHijriEventDate } from '../utils/hijriEven
 import { getDynamicEventOptions } from '../services/eventOptionsAdmin';
 import MemberPageHeader from './MemberPageHeader';
 import InviteePicker from '../invitations/InviteePicker';
+import HostInvitationOptions from '../invitations/HostInvitationOptions';
 
 const FIELD_LIMITS = {
   hostName: 40,
@@ -298,6 +299,8 @@ export default function CreateEventForm({
   }), [defaultHostName, defaultHostPhone]);
   const [form, setForm] = useState(() => createFormState(initialEvent, defaultCity, defaults));
   const [invitees,setInvitees] = useState(initialEvent?.invitedNumbers || []);
+  const [automatedInvitees,setAutomatedInvitees]=useState([]);
+  const [shareInvitationAfterSave,setShareInvitationAfterSave]=useState(false);
   const invitationOnly = form.visibility === 'invitation-only';
   useEffect(()=>{if(!['private','personal'].includes(form.organiserType))setForm(current=>({...current,visibility:'public'}));},[form.organiserType]);
   const [attempted, setAttempted] = useState(false);
@@ -470,7 +473,8 @@ export default function CreateEventForm({
     () => createFormState(initialEvent, defaultCity, defaults),
     [defaultCity, defaults, initialEvent]
   );
-  const isDirty = Boolean(localImage) || normaliseForComparison(form) !== normaliseForComparison(baseline);
+  const isDirty = Boolean(localImage) || normaliseForComparison(form) !== normaliseForComparison(baseline)
+    ||invitationOnly&&!registrationMode&&Boolean(automatedInvitees.length||shareInvitationAfterSave);
   const canSend = Object.keys(validation).length === 0 && (!initialEvent?.id || isDirty || allowUnchangedSubmit);
   const unchangedEdit = Boolean(initialEvent?.id && !isDirty && !allowUnchangedSubmit);
   const getDynamicOrganisationById = id => dynamicOrganisations.find(item => item.id === id);
@@ -699,6 +703,7 @@ export default function CreateEventForm({
       organiserType: form.organiserType,
       visibility: invitationOnly ? 'invitation-only' : 'public',
       ...(invitationOnly ? { invitedNumbers: invitees } : {}),
+      ...(invitationOnly&&!registrationMode?{automatedInvitees:automatedInvitees.map(row=>row.phone),shareInvitationAfterSave}:{}),
       organiserId: form.organiserId,
       organiserName: getCentreName() || form.organiserName,
       organisationType: getOrganisationType(),
@@ -842,7 +847,7 @@ export default function CreateEventForm({
             <CompactSelect title="Event visibility" value={form.visibility} options={[{value:'public',label:'Public'},{value:'invitation-only',label:'Invitation only'}]} onChange={value=>update('visibility',value)} />
             <Text style={styles.helper}>Share your invitation link after saving. Guests join using SMS verification. Full details are available in the app to joined guests and authorised administrators.</Text>
             {invitationOnly && !registrationMode && <Text style={styles.helper}>This single-date event and its invitation list are removed 90 days after the event.</Text>}
-            {invitationOnly && !registrationMode && <Text style={styles.helper}>No contact list is needed. Guests who accept the invitation are added as Going. WhatsApp reminders are optional.</Text>}
+            {invitationOnly && !registrationMode && <HostInvitationOptions value={automatedInvitees} onChange={setAutomatedInvitees} disabled={submitting} shareAfterSave={shareInvitationAfterSave} onShareAfterSaveChange={setShareInvitationAfterSave}/>}
             {invitationOnly && registrationMode && !initialEvent?.id && <InviteePicker value={invitees} onChange={setInvitees} disabled={submitting} />}
           </>}
         </Field>}
@@ -1210,7 +1215,7 @@ export default function CreateEventForm({
           {submitting ? (
             <ActivityIndicator color={colors.surface} size="small" />
           ) : (
-            <Text style={styles.submitText}>{canSubmit ? submitLabel : 'Sign in to add events'}</Text>
+            <Text style={styles.submitText}>{canSubmit ? invitationOnly&&!registrationMode&&(automatedInvitees.length||shareInvitationAfterSave)?`${initialEvent?.id?'Save':'Create'} event & invite`:submitLabel : 'Sign in to add events'}</Text>
           )}
         </Pressable>
 
