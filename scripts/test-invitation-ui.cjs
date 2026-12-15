@@ -21,6 +21,15 @@ test('member search accepts local, international and formatted AU numbers withou
  assert.equal(normaliseInviteePhone('0496 500 001'),rows[0].phone);
  assert.deepEqual(filterInviteeContacts(rows,'unknown person'),[]);
 });
+
+test('selected-contact review preserves local names, deduplicates AU formats and retains personal-share guests neutrally',async()=>{
+ const {reviewInvitees}=await load('src/invitations/model.js');
+ const result=reviewInvitees([{name:'Phone book friend',phone:'0412345678'},{name:'Duplicate',phone:'+61412345678'},{name:'Another friend',phone:'0496500001'}],[{name:'Server profile name',phone:'+61412345678'},{name:'Unselected member',phone:'+61499999999'}]);
+ assert.equal(result.ready.length,1);assert.equal(result.personal.length,1);assert.equal(result.ready[0].phone,'+61412345678');assert.equal(result.personal[0].name,'Another friend');
+ assert.equal(result.ready.some(row=>row.name==='Server profile name'||row.phone==='+61499999999'),false);
+ assert.deepEqual(result.numbers,['+61412345678','+61496500001']);
+ assert.throws(()=>reviewInvitees(Array.from({length:51},(_,i)=>({name:'Guest',phone:'+614'+String(10000000+i)})),[]),/50/);
+});
 test('disabled clients make no calls, sends are absent and caller identity cannot enter request envelopes',async()=>{
  const {createPrivateEventsClient}=await load('src/invitations/privateClient.js'),calls=[];
  const call=async(...args)=>{calls.push(args);return {data:{saved:true}};};

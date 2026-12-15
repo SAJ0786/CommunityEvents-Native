@@ -301,6 +301,8 @@ export default function CreateEventForm({
   const [invitees,setInvitees] = useState(initialEvent?.invitedNumbers || []);
   const [automatedInvitees,setAutomatedInvitees]=useState([]);
   const [shareInvitationAfterSave,setShareInvitationAfterSave]=useState(false);
+  const [personalInvitees,setPersonalInvitees]=useState([]);
+  const [contactCheckPending,setContactCheckPending]=useState(false);
   const invitationOnly = form.visibility === 'invitation-only';
   useEffect(()=>{if(!['private','personal'].includes(form.organiserType))setForm(current=>({...current,visibility:'public'}));},[form.organiserType]);
   const [attempted, setAttempted] = useState(false);
@@ -474,8 +476,9 @@ export default function CreateEventForm({
     [defaultCity, defaults, initialEvent]
   );
   const isDirty = Boolean(localImage) || normaliseForComparison(form) !== normaliseForComparison(baseline)
-    ||invitationOnly&&!registrationMode&&Boolean(automatedInvitees.length||shareInvitationAfterSave);
-  const canSend = Object.keys(validation).length === 0 && (!initialEvent?.id || isDirty || allowUnchangedSubmit);
+    ||invitationOnly&&!registrationMode&&Boolean(automatedInvitees.length||personalInvitees.length||shareInvitationAfterSave);
+  const invitationCheckPending=invitationOnly&&!registrationMode&&contactCheckPending;
+  const canSend = !invitationCheckPending && Object.keys(validation).length === 0 && (!initialEvent?.id || isDirty || allowUnchangedSubmit);
   const unchangedEdit = Boolean(initialEvent?.id && !isDirty && !allowUnchangedSubmit);
   const getDynamicOrganisationById = id => dynamicOrganisations.find(item => item.id === id);
   const getDynamicOrganisationBySlug = slug => dynamicOrganisations.find(item => item.slug === slug);
@@ -703,7 +706,7 @@ export default function CreateEventForm({
       organiserType: form.organiserType,
       visibility: invitationOnly ? 'invitation-only' : 'public',
       ...(invitationOnly ? { invitedNumbers: invitees } : {}),
-      ...(invitationOnly&&!registrationMode?{automatedInvitees:automatedInvitees.map(row=>row.phone),shareInvitationAfterSave}:{}),
+      ...(invitationOnly&&!registrationMode?{automatedInvitees:automatedInvitees.map(row=>row.phone),personalInvitees,shareInvitationAfterSave}:{}),
       organiserId: form.organiserId,
       organiserName: getCentreName() || form.organiserName,
       organisationType: getOrganisationType(),
@@ -847,7 +850,7 @@ export default function CreateEventForm({
             <CompactSelect title="Event visibility" value={form.visibility} options={[{value:'public',label:'Public'},{value:'invitation-only',label:'Invitation only'}]} onChange={value=>update('visibility',value)} />
             <Text style={styles.helper}>Share your invitation link after saving. Guests join using SMS verification. Full details are available in the app to joined guests and authorised administrators.</Text>
             {invitationOnly && !registrationMode && <Text style={styles.helper}>This single-date event and its invitation list are removed 90 days after the event.</Text>}
-            {invitationOnly && !registrationMode && <HostInvitationOptions value={automatedInvitees} onChange={setAutomatedInvitees} disabled={submitting} shareAfterSave={shareInvitationAfterSave} onShareAfterSaveChange={setShareInvitationAfterSave}/>}
+            {invitationOnly && !registrationMode && <HostInvitationOptions value={automatedInvitees} onChange={setAutomatedInvitees} personal={personalInvitees} onPersonalChange={setPersonalInvitees} onPendingChange={setContactCheckPending} disabled={submitting} shareAfterSave={shareInvitationAfterSave} onShareAfterSaveChange={setShareInvitationAfterSave}/>}
             {invitationOnly && registrationMode && !initialEvent?.id && <InviteePicker value={invitees} onChange={setInvitees} disabled={submitting} />}
           </>}
         </Field>}
@@ -1204,12 +1207,12 @@ export default function CreateEventForm({
         {success ? <Text style={styles.success}>{success}</Text> : null}
 
         <Pressable
-          disabled={submitting || unchangedEdit}
+          disabled={submitting || unchangedEdit || invitationCheckPending}
           onPress={handleSubmit}
           style={({ pressed }) => [
             styles.submitButton,
             pressed && styles.pressed,
-            (submitting || unchangedEdit) && styles.disabled,
+            (submitting || unchangedEdit || invitationCheckPending) && styles.disabled,
           ]}
         >
           {submitting ? (

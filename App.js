@@ -917,6 +917,7 @@ function MainApp() {
         _localImageMimeType,
         invitedNumbers,
         automatedInvitees,
+        personalInvitees,
         shareInvitationAfterSave,
         ...eventPayload
       } = payload;
@@ -924,7 +925,7 @@ function MainApp() {
         if (editingEvent?.invitationOnly && eventPayload.visibility === 'public') throw Error('Use Make public from the invitation card to confirm this permanent change.');
         if (!privateCreateKey.current) privateCreateKey.current = `private-${Date.now()}-${Math.random().toString(36).slice(2)}`;
         const result=await privateEvents.save({draft:eventPayload,...(editingEvent?.id?{eventId:editingEvent.id,expectedRevision:editingEvent.revision}:{createKey:privateCreateKey.current,numbers:invitedNumbers})});
-        privateCreateKey.current=null;setEditingEvent(null);setPrivateTarget({eventId:result.eventId,nonce:Date.now()});setCreateSuccess('Invitation-only event saved.');setActiveTab('private_events');
+        privateCreateKey.current=null;setEditingEvent(null);setPrivateTarget({eventId:result.eventId,scope:'manage',ownerUid:currentUser.uid,personalInvitees:personalInvitees||[],nonce:Date.now()});setCreateSuccess('Invitation-only event saved.');setActiveTab('private_events');
         if(automatedInvitees?.length){
           try{const invitation=await privateEvents.inviteMembers(result.eventId,automatedInvitees);setPrivateTarget(previous=>previous?.eventId===result.eventId?{...previous,notice:invitationResultMessage(invitation)}:previous);}
           catch{setPrivateTarget(previous=>previous?.eventId===result.eventId?{...previous,notice:'Event saved. The selected invitations could not be completed. Check the guest list and try again here; your event has already been saved.'}:previous);}
@@ -1626,7 +1627,7 @@ function MainApp() {
           onInitialFilterConsumed={() => setDirectoryFilter(null)}
         />
       ) : PRIVATE_EVENTS_ENABLED && activeTab === 'private_events' ? (
-        <PrivateEventsScreen key={`${currentUser?.uid}-${privateTarget?.nonce || 'list'}`} notice={privateTarget?.notice||''} initialEventId={privateTarget?.eventId} initialScope={privateTarget?.scope || 'invited'} profile={profile} onOpenRegistration={event=>{setRegistrationTarget({eventId:event.id,action:'entry',nonce:Date.now()});setActiveTab('registration');}} onBack={()=>{setPrivateTarget(null);setActiveTab('home');}} onEdit={event=>{setEditingEvent(event);setCreateMode('single');setCreateError('');setCreateSuccess('');setActiveTab('create');}} onPublished={()=>loadEvents({refresh:true})}/>
+        <PrivateEventsScreen key={`${currentUser?.uid}-${privateTarget?.nonce || 'list'}`} notice={privateTarget?.notice||''} initialPersonalMembers={privateTarget?.ownerUid===currentUser?.uid?privateTarget?.personalInvitees||[]:[]} initialEventId={privateTarget?.eventId} initialScope={privateTarget?.scope || 'invited'} profile={profile} onOpenRegistration={event=>{setRegistrationTarget({eventId:event.id,action:'entry',nonce:Date.now()});setActiveTab('registration');}} onBack={()=>{setPrivateTarget(null);setActiveTab('home');}} onEdit={event=>{setEditingEvent(event);setCreateMode('single');setCreateError('');setCreateSuccess('');setActiveTab('create');}} onPublished={()=>loadEvents({refresh:true})}/>
       ) : REGISTRATION_ENABLED && activeTab === 'registration' ? (
         <RegistrationScreen key={`${currentUser?.uid || 'guest'}-${selectedCity}-${registrationTarget?.nonce || ''}`} enabled initialEventId={registrationTarget?.eventId} initialAction={registrationTarget?.action || 'entry'} user={currentUser} profile={profile} city={selectedCity} onMyEvents={() => { setRegistrationTarget(null); setRegistrationRefresh(value => value + 1); setActiveTab('my_events'); }} onBack={() => { setRegistrationTarget(null); setRegistrationRefresh(value => value + 1); setActiveTab('home'); }} onRequireSignIn={requestSignIn} />
       ) : activeTab === 'home' && homeViewMode === 'map' ? (
