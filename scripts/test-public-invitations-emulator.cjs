@@ -18,6 +18,8 @@ async function run(){
  const publicApi=createPublicInvitations({db,getAuthUser,phoneKeySecret:secret,now:()=>time});
  const saved=await privateApi.savePrivateEvent(request('linkHost',{createKey:'link-concurrency-fixture',numbers:[],draft:{organiserType:'private',hostName:'Synthetic Host',eventType:'Dinner',eventDate:'2026-12-10',startTime:'18:00',metroArea:'sydney',address:{fullAddress:'1 Synthetic Street',suburb:'Sydney',state:'NSW',postcode:'2000',latitude:-33.86,longitude:151.2}}}));
  const link=await publicApi.getEventInvitationLink(request('linkHost',{eventId:saved.eventId})),invite=new URL(link.url).searchParams.get('invite');
+ assert.match(invite,/^s\.[a-f0-9]{64}$/);
+ const repeated=await Promise.all(Array.from({length:8},()=>publicApi.getEventInvitationLink(request('linkHost',{eventId:saved.eventId}))));assert.ok(repeated.every(item=>item.url===link.url));
  const preview=await publicApi.getEventInvitationPreview({data:{invite}});
  const join=()=>publicApi.joinEventInvitation(request('webGuest',{invite,accepted:true,whatsappAllowed:true,noticeVersion:preview.noticeVersion,joinVersion:preview.joinVersion}));
  await Promise.all(Array.from({length:12},join));
@@ -40,6 +42,9 @@ async function run(){
  await join();
  assert.equal((await publicApi.getEventInvitationGuest(request('webGuest',{invite}))).reminderAllowed,false);
  assert.equal((await publicApi.getMyWhatsAppPreference(request('webGuest',{}))).allowed,false);
+ const shortRef=db.collection('invitationOnlyEvents').doc('link-index').collection('links').doc(invite.slice(2));assert.equal((await shortRef.get()).exists,true);
+ await require('../backend/functions-events/invitations/cleanup-private').createPrivateEventCleanup({db,phoneKeySecret:secret,enabled:()=>true,now:()=>Date.parse('2027-04-01T00:00:00Z')})();assert.equal((await shortRef.get()).exists,false);await assert.rejects(publicApi.getEventInvitationPreview({data:{invite}}));
+ console.log('PASS stable short-link creation and retention cleanup.');
  console.log('PASS real Firestore emulator: 12 concurrent joins produce one guest/Going count; web-only access, later app account, Not going preservation, latest invitation and opt-out suppression. No real SMS or WhatsApp sent.');
 }
 run().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>app.delete());

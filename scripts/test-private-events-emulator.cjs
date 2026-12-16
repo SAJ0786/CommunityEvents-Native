@@ -26,11 +26,13 @@ async function run(){
  await assert.rejects(handlers.getPrivateEvent(request('privateStranger',{eventId:saved.eventId})),{code:'unavailable'});
  await Promise.all(Array.from({length:12},()=>handlers.respondToPrivateEvent(request('privateGuest',{eventId:saved.eventId,response:'going'}))));
  assert.equal((await handlers.getPrivateEvent(request('privateHost',{eventId:saved.eventId}))).totals.going,1);
+ await db.collection('invitationOnlyEvents').doc('link-index').collection('links').doc('a'.repeat(64)).set({eventId:saved.eventId});
  const headers={Authorization:`Bearer ${token('privateHost')}`};
  const ownProfile=await fetch(endpoint+'users/privateHost',{headers});assert.equal(ownProfile.status,200,'Synthetic authenticated rules context must be valid');
  for(const uid of ['privateHost','privateGuest','privateAdmin']){
   const direct=await fetch(endpoint+'invitationOnlyEvents/ordinary:'+saved.eventId,{headers:{Authorization:`Bearer ${token(uid)}`}});
   assert.equal(direct.status,403,'Confidential documents must deny even authenticated direct reads');
+  const shortIndex=await fetch(endpoint+'invitationOnlyEvents/link-index/links/'+'a'.repeat(64),{headers:{Authorization:`Bearer ${token(uid)}`}});assert.equal(shortIndex.status,403,'Short link lookup must remain server-only');
  }
  const forged=await fetch(endpoint+'events/forged-private',{method:'PATCH',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({fields:{createdByUserId:{stringValue:'privateHost'},visibility:{stringValue:'invitation-only'}}})});
  assert.equal(forged.status,403,'Clients cannot put private records in the public collection');

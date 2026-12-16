@@ -110,8 +110,10 @@ test('retention erases deleted events, responses and phone indexes while preserv
  const event=f.data.get('invitationOnlyEvents/ordinary:'+eventId);
  f.data.set('invitationOnlyEvents/ordinary:retained',{...event,eventId:'retained'});
  await f.api.changePrivateEvent(f.request('host',{eventId,expectedRevision:1,action:'delete',confirmation:'DELETE EVENT'}));
+ const shortCode=require('node:crypto').createHmac('sha256','fixture-only-private-key-1234567890123456').update('public-invitation:short:v1:'+eventId).digest('hex');
+ const shortKey='invitationOnlyEvents/link-index/links/'+shortCode;f.data.set(shortKey,{eventId});
  const sweep=createPrivateEventCleanup({db:f.db,phoneKeySecret:'fixture-only-private-key-1234567890123456',enabled:()=>true,now:()=>Date.parse('2026-12-07')});
- assert.equal((await sweep()).removed,1);
+ assert.equal((await sweep()).removed,1);assert.equal(f.data.has(shortKey),false);
  assert.equal([...f.data.keys()].some(key=>key.startsWith('invitationOnlyEvents/ordinary:'+eventId)),false);
  assert.equal([...f.data.keys()].some(key=>key.startsWith('privateEventRecipients/')),false);
  assert.ok(f.data.has('invitationOnlyEvents/ordinary:retained'));assert.equal((await sweep()).removed,0);

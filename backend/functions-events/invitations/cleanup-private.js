@@ -17,7 +17,9 @@ function createPrivateEventCleanup({db,phoneKeySecret,enabled=()=>false,now=()=>
         if(!event.deletedAt && event.status!=='converted' && !inactive(owner) && !expired)return false;
         const listRef=db.collection('whatsappInvitationLists').doc(hash(`ordinary:${event.eventId}`)),phones=(await tx.get(listRef)).data()?.phones || [];
         for(const phone of phones)tx.delete(db.collection('privateEventRecipients').doc(hash(phone)).collection('events').doc(event.eventId));
-        tx.delete(listRef);tx.update(snapshot.ref,{deletedAt:event.deletedAt || now(),status:'deleted'});return true;
+        tx.delete(listRef);
+        tx.delete(db.collection('invitationOnlyEvents').doc('link-index').collection('links').doc(hash(`public-invitation:short:v1:${event.eventId}`)));
+        tx.update(snapshot.ref,{deletedAt:event.deletedAt || now(),status:'deleted'});return true;
       });
       if(remove){await db.recursiveDelete(snapshot.ref);removed++;}
     }

@@ -26,7 +26,7 @@ export function ScrollView({children,style,contentContainerStyle,horizontal,acce
 export function TextInput({value,onChangeText,accessibilityLabel,style,placeholder}){return React.createElement('input',{'aria-label':accessibilityLabel,value,onChange:e=>onChangeText(e.target.value),placeholder,style:css(style)});}
 export function FlatList({data,renderItem,keyExtractor,ListEmptyComponent,ListFooterComponent,style,contentContainerStyle}){return React.createElement(ScrollView,{style,contentContainerStyle},data.length?data.map((item,index)=>React.cloneElement(renderItem({item,index}),{key:keyExtractor(item)})):ListEmptyComponent,ListFooterComponent);}
 export function Modal({visible,children}){return visible?React.createElement('div',{style:{position:'fixed',inset:0,height:'100dvh',zIndex:1000,display:'flex',flexDirection:'column'}},children):null;}
-export const Alert={alert:()=>{}},AppState={currentState:'active',addEventListener:()=>({remove:()=>{}})},Share={share:async()=>{window.__shares=(window.__shares||0)+1;}};
+export const Alert={alert:()=>{}},AppState={currentState:'active',addEventListener:()=>({remove:()=>{}})},Share={share:async payload=>{window.__sharedMessage=payload.message;window.__shares=(window.__shares||0)+1;}};
 export const Platform={OS:'ios'},StyleSheet={create:v=>v,absoluteFill:{position:'absolute',inset:0}};
 export const ActivityIndicator=()=>React.createElement('span',{role:'status'},'Loading…');
 class Value{constructor(v){this.v=v;}setValue(v){this.v=v;}interpolate({inputRange,outputRange}){return outputRange[0]+(this.v-inputRange[0])/(inputRange[1]-inputRange[0])*(outputRange[1]-outputRange[0]);}}
@@ -52,7 +52,7 @@ let browser;
 try{await server.listen();browser=await chromium.launch({channel:'msedge',headless:true});
  for(const width of [320,390,768]){
   const page=await browser.newPage({viewport:{width,height:844}});page.on('pageerror',e=>console.error(e.message));page.on('console',m=>{if(m.type()==='error')console.error(m.text());});
-  await page.goto('http://127.0.0.1:4193/__design?screen=events');await page.getByRole('tab',{name:'Events I organise (131)'}).waitFor();await page.evaluate(()=>document.fonts.ready);
+  page.setDefaultTimeout(60000);await page.goto('http://127.0.0.1:4193/__design?screen=events',{waitUntil:'domcontentloaded'});await page.getByRole('tab',{name:'Events I organise (131)'}).waitFor();await page.evaluate(()=>document.fonts.ready);
   await page.screenshot({path:path.join(output,'my-events-'+width+'.png'),fullPage:true});
   await page.getByRole('tab',{name:'My registrations (1)'}).click();assert.equal(await page.getByRole('tab',{name:'My registrations (1)'}).getAttribute('aria-selected'),'true');
   await page.getByRole('button',{name:'Invitation-only events I host'}).click();await page.getByRole('heading',{name:'My invitations'}).waitFor();await page.evaluate(()=>document.fonts.ready);
@@ -82,7 +82,7 @@ try{await server.listen();browser=await chromium.launch({channel:'msedge',headle
   await page.getByRole('button',{name:'Use this guest selection',exact:true}).click();
   await page.getByRole('button',{name:'Send eligible invitations (1)',exact:true}).waitFor();
   await page.getByRole('button',{name:'Generate personal invitation message',exact:true}).click();
-  assert.equal(await page.evaluate(()=>window.__shares),1);
+  assert.equal(await page.evaluate(()=>window.__shares),1);const sharedMessage=await page.evaluate(()=>window.__sharedMessage);assert.ok(sharedMessage.startsWith('*You'));for(const label of ['*Event:*','*Host:*','*Date:*','*Time:*','*Open your invitation:*'])assert.ok(sharedMessage.includes(label));assert.match(sharedMessage,/\nhttps:\/\//);
   await page.screenshot({path:path.join(output,'invitation-detail-'+width+'.png'),fullPage:true});
   await page.getByRole('button',{name:'View guests, 2 of 50'}).click();await page.getByText('Guest list',{exact:true}).waitFor();await page.screenshot({path:path.join(output,'invitation-guests-'+width+'.png'),fullPage:false});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.getByRole('button',{name:'Close guest list',exact:true}).last().click();await page.getByRole('heading',{name:'Manage invitations',exact:true}).waitFor();await page.close();

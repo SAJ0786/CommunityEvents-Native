@@ -37,6 +37,7 @@ import CompleteProfileScreen from './src/components/CompleteProfileScreen';
 import StoreUpdateNotice from './src/components/StoreUpdateNotice';
 import BrandedStartupScreen from './src/components/BrandedStartupScreen';
 import PrivateEventsScreen from './src/invitations/PrivateEventsScreen';
+import {invitationShareMessage} from './src/invitations/shareMessage';
 import WhatsAppPreference from './src/invitations/WhatsAppPreference';
 import {invitationResultMessage} from './src/invitations/HostInvitationOptions';
 import { PRIVATE_EVENTS_ENABLED, privateEvents } from './src/invitations/client';
@@ -931,7 +932,7 @@ function MainApp() {
           catch{setPrivateTarget(previous=>previous?.eventId===result.eventId?{...previous,notice:'Event saved. The selected invitations could not be completed. Check the guest list and try again here; your event has already been saved.'}:previous);}
         }
         if(shareInvitationAfterSave){
-          try{const link=await privateEvents.invitationLink(result.eventId);await Share.share({title:'Event invitation',message:`You’re invited by ${eventPayload.hostName} to ${eventPayload.eventTypeDisplay||eventPayload.eventType} on ${eventPayload.eventDate} at ${eventPayload.startTime}.\nJoin the guest list and choose WhatsApp reminders:\n${link.url}`});}
+          try{const link=await privateEvents.invitationLink(result.eventId);await Share.share({title:'Event invitation',message:invitationShareMessage(eventPayload,link.url)});}
           catch{Alert.alert('Event saved','Open Manage invitation and choose Share invitation yourself to generate your message.');}
         }
         return;

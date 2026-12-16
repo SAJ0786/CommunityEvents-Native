@@ -5,6 +5,7 @@ import { privateEvents, PRIVATE_REGISTRATION_EVENTS_ENABLED } from './client';
 import { firebaseRegistration } from '../registration/firebaseRegistration';
 import InvitationWorkspaceView from './InvitationWorkspaceView';
 import {invitationResultMessage} from './HostInvitationOptions';
+import {invitationShareMessage} from './shareMessage';
 
 export default function PrivateEventsScreen({ initialEventId=null, initialScope='invited', notice='', initialPersonalMembers=[], profile, onBack, onEdit, onPublished, onOpenRegistration }) {
   const [scope,setScope]=useState(initialScope),[rows,setRows]=useState([]),[cursor,setCursor]=useState(null),[eventId,setEventId]=useState(initialEventId),[detail,setDetail]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
@@ -27,7 +28,7 @@ export default function PrivateEventsScreen({ initialEventId=null, initialScope=
   const shareInvitation=async(copy=false)=>{
     setError('');try{const result=await privateEvents.invitationLink(eventId);
       if(copy){await Clipboard.setStringAsync(result.url);Alert.alert('Invitation link copied');}
-      else await Share.share({title:'Event invitation',message:`You’re invited by ${detail.event.hostName} to ${detail.event.eventTypeDisplay||detail.event.eventType} on ${detail.event.eventDate} at ${detail.event.startTime}.\nJoin the guest list and choose WhatsApp reminders:\n${result.url}`});
+      else await Share.share({title:'Event invitation',message:invitationShareMessage(detail.event,result.url)});
     }catch(failure){setError(failure.message||'Could not share the invitation.');}
   };
   const load=useCallback(async (more=false)=>{

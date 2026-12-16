@@ -22,12 +22,19 @@ function createPublicInvitations({db,getAuthUser,phoneKeySecret,now=()=>Date.now
   const listRef=id=>db.collection('whatsappInvitationLists').doc(hash(`ordinary:${id}`));
   const guestRef=(id,phone)=>db.collection('privateEventRecipients').doc(hash(phone)).collection('events').doc(id);
   const preferenceRef=phone=>db.collection('whatsappInvitationConsent').doc(hash(phone));
+  // Server-only lookup below a virtual parent: ordinary event queries do not
+  // enumerate these links, and existing recursive rules deny all client access.
+  const shortLinkRef=code=>db.collection('invitationOnlyEvents').doc('link-index').collection('links').doc(code);
   const fail=()=>{throw new InvitationError('unavailable','This invitation is unavailable. Please contact the host.');};
-  function tokenFor(id){return `${id}.${hash(`public-invitation:v1:${id}`)}`;}
-  function tokenId(token){
+  async function tokenId(token){
     if(typeof token!=='string'||token.length>200)fail();
     const [id,signature,...extra]=token.split('.');
     if(!safeId(id)||extra.length||!/^[a-f0-9]{64}$/.test(signature||''))fail();
+    if(id==='s'){
+      const target=(await shortLinkRef(signature).get()).data()?.eventId;
+      if(!safeId(target))fail();
+      return target;
+    }
     if(!timingSafeEqual(Buffer.from(signature,'hex'),Buffer.from(hash(`public-invitation:v1:${id}`),'hex')))fail();
     return id;
   }
@@ -56,13 +63,16 @@ function createPublicInvitations({db,getAuthUser,phoneKeySecret,now=()=>Date.now
     const actor=await verified(request),id=request.data?.eventId;if(!safeId(id))fail();
     return db.runTransaction(async tx=>{
       const event=await readEvent(tx,id);if(event.ownerUid!==actor.uid)fail();
+      const code=hash(`public-invitation:short:v1:${id}`),ref=shortLinkRef(code),existing=(await tx.get(ref)).data();
+      if(existing&&existing.eventId!==id)fail();
+      if(!existing)tx.set(ref,{eventId:id,createdAt:now()});
       // /app is already registered as an iOS/Android universal link. Installed
       // apps enter directly; its web fallback opens the lightweight guest page.
-      return {eventId:id,url:`https://communityconnect.siza.com.au/app?invite=${tokenFor(id)}`};
+      return {eventId:id,url:`https://communityconnect.siza.com.au/app?invite=s.${code}`};
     });
   }
   async function getEventInvitationPreview(request){
-    const id=tokenId(request.data?.invite);
+    const id=await tokenId(request.data?.invite);
     return db.runTransaction(async tx=>{
       const event=await readEvent(tx,id);
       // Deliberate public preview allowlist: never return location, notes, phone,
@@ -74,7 +84,7 @@ function createPublicInvitations({db,getAuthUser,phoneKeySecret,now=()=>Date.now
     });
   }
   async function getEventInvitationGuest(request){
-    const id=tokenId(request.data?.invite),actor=await verified(request);
+    const id=await tokenId(request.data?.invite),actor=await verified(request);
     return db.runTransaction(async tx=>{
       await readEvent(tx,id);
       const guest=(await tx.get(guestRef(id,actor.phone))).data();
@@ -86,7 +96,7 @@ function createPublicInvitations({db,getAuthUser,phoneKeySecret,now=()=>Date.now
     });
   }
   async function joinEventInvitation(request){
-    const data=request.data||{},id=tokenId(data.invite),actor=await verified(request);
+    const data=request.data||{},id=await tokenId(data.invite),actor=await verified(request);
     if(data.accepted!==true||data.joinVersion!==JOIN_VERSION)throw new InvitationError('invalid-event','Confirm that joining adds you as Going.');
     if(typeof data.whatsappAllowed!=='boolean'||data.noticeVersion!==EVENT_CONSENT_VERSION)throw new InvitationError('invalid-event','Review the WhatsApp reminder choice.');
     return db.runTransaction(async tx=>{
@@ -138,7 +148,7 @@ function createPublicInvitations({db,getAuthUser,phoneKeySecret,now=()=>Date.now
     return db.runTransaction(async tx=>{await readEvent(tx,guest.eventId);return {event:{eventId:guest.eventId,joinedAt:guest.joinedAt}};});
   }
   async function setEventInvitationReminderPreference(request){
-    const id=tokenId(request.data?.invite),actor=await verified(request),data=request.data||{};
+    const id=await tokenId(request.data?.invite),actor=await verified(request),data=request.data||{};
     if(data.allowed!==false)throw new InvitationError('invalid-event','Use the invitation form to give permission.');
     return db.runTransaction(async tx=>{
       const ref=guestRef(id,actor.phone),guest=(await tx.get(ref)).data();
