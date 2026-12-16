@@ -172,6 +172,9 @@ function createPrivateEventHandlers({ db, getAuthUser, lookupPhoneUsers = async 
       if (!safeId(eventId)) continue;
       const row=await db.runTransaction(async tx => {
         const value=await read({...request,data:{eventId}},tx),{event,rights}=value;
+        // A host may have joined their own link. Their event still belongs only
+        // in Hosting, even when a recipient index exists for their phone.
+        if (scope === 'invited' && event.ownerUid === current.uid) return null;
         if (scope === 'management' && rights.canDeleteFromDashboard && !rights.canView) {
           return {id:eventId,eventTypeDisplay:event.eventTypeDisplay,eventDate:event.eventDate,city:event.city,hidden:true,moderationOnly:true,revision:event.revision};
         } else if (rights.canView) { value.claim(); return {id:eventId,eventTypeDisplay:event.eventTypeDisplay,eventType:event.eventType,

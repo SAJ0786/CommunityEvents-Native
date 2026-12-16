@@ -133,3 +133,25 @@ test('existing phone accounts are bound at creation before the guest first opens
  f.auth.guest.phoneNumber=undefined;f.auth.stranger.phoneNumber='+61422222222';
  await assert.rejects(f.api.getPrivateEvent(f.request('stranger',{eventId})),{code:'unavailable'});
 });
+
+
+test('Invited excludes self-hosted events after self-enrolment; Hosting and admin review retain them',async()=>{
+ const f=fixture(),own=await f.create();
+ await f.api.addPrivateEventGuests(f.request('host',{eventId:own.eventId,expectedRevision:1,numbers:['0411111111']}));
+ const received=await f.api.savePrivateEvent(f.request('guest',{createKey:'other-host',draft:{...f.draft,hostName:'Another host'},numbers:['0411111111']}));
+ assert.deepEqual((await f.api.listPrivateEvents(f.request('host',{scope:'invited'}))).events.map(e=>e.id),[received.eventId]);
+ assert.deepEqual((await f.api.listPrivateEvents(f.request('host',{scope:'mine'}))).events.map(e=>e.id),[own.eventId]);
+ const moderated=await f.api.listPrivateEvents(f.request('admin',{scope:'management'}));assert.equal(moderated.events.length,2);
+ await assert.rejects(f.api.listPrivateEvents(f.request('host',{scope:'management'})),{code:'unavailable'});
+});
+
+test('Invited pagination advances past a page containing only self-hosted events',async()=>{
+ const f=fixture(),own=await f.create(),crypto=require('node:crypto');
+ const hash=value=>crypto.createHmac('sha256','fixture-only-private-key-1234567890123456').update(value).digest('hex');
+ const prefix='privateEventRecipients/'+hash(f.auth.host.phoneNumber)+'/events/';
+ const original=f.data.get('invitationOnlyEvents/ordinary:'+own.eventId);
+ for(let i=0;i<25;i++){const id='a'+String(i).padStart(3,'0');f.data.set(prefix+id,{eventId:id,boundUid:'host'});f.data.set('invitationOnlyEvents/ordinary:'+id,{...original,eventId:id});}
+ const id='z-received';f.data.set(prefix+id,{eventId:id,boundUid:'host'});f.data.set('invitationOnlyEvents/ordinary:'+id,{...original,eventId:id,ownerUid:'guest'});f.data.set('whatsappInvitationLists/'+hash('ordinary:'+id),{phones:[f.auth.host.phoneNumber]});
+ const first=await f.api.listPrivateEvents(f.request('host',{scope:'invited'}));assert.deepEqual(first.events,[]);assert.equal(first.nextCursor,'a024');
+ const second=await f.api.listPrivateEvents(f.request('host',{scope:'invited',cursor:first.nextCursor}));assert.deepEqual(second.events.map(e=>e.id),['z-received']);assert.equal(second.nextCursor,null);
+});

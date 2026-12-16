@@ -1958,7 +1958,7 @@ export default function AdminDashboardScreen({
       {panel === 'overview' ? (
         <>
           <CityManagementPanel profile={profile} />
-          {onOpenPrivateEvents && <Pressable accessibilityRole='button' onPress={onOpenPrivateEvents} style={styles.dashboardProfileCard}><View><Text style={styles.dashboardName}>Invitation-only events</Text><Text style={styles.dashboardIdentityMeta}>Hidden events are labelled before deletion</Text></View></Pressable>}
+          {onOpenPrivateEvents && <Pressable accessibilityRole='button' onPress={onOpenPrivateEvents} style={styles.dashboardProfileCard}><View><Text style={styles.dashboardName}>Private event review</Text><Text style={styles.dashboardIdentityMeta}>Review invitation-only events. Hidden events are labelled before deletion</Text></View></Pressable>}
           <View style={styles.dashboardProfileCard}>
             <View style={styles.dashboardAvatar}>
               <Text style={styles.dashboardAvatarText}>{getInitials(adminDisplayName)}</Text>

@@ -5,21 +5,17 @@ import MemberPageHeader from '../components/MemberPageHeader';
 import {InvitationAction as Action,InvitationBadge,InvitationEmptyState,InvitationEventCard,InvitationTabs,AttendanceChoices,attendanceOptions} from './InvitationPresentation';
 import {invitationDeliveryStatus} from './deliveryStatus';
 import HostInvitationOptions from './HostInvitationOptions';
-import CompactSelect from '../components/CompactSelect';
 import {colors,radius,shadow,spacing,typography,withAlpha} from '../theme';
 
 function SectionTitle({icon,children}){return <View style={styles.sectionTitle}><View style={styles.sectionIcon}><MaterialCommunityIcons name={icon} size={19} color={colors.blue}/></View><Text style={styles.sectionText}>{children}</Text></View>;}
 function DetailLine({icon,label,children}){return <View style={styles.detailRow}><MaterialCommunityIcons name={icon} size={20} color={colors.blue}/><View style={styles.detailCopy}><Text style={styles.detailLabel}>{label}</Text><Text style={styles.text}>{children}</Text></View></View>;}
 function AttendanceSummary({totals}){return <View style={styles.metrics}>{attendanceOptions.map(option=><View key={option.value} style={[styles.metric,{backgroundColor:option.tint}]}><MaterialCommunityIcons name={option.icon} size={19} color={option.ink}/><Text style={[styles.metricCount,{color:option.ink}]}>{totals[option.value]||0}</Text><Text style={styles.metricLabel}>{option.label}</Text></View>)}</View>;}
 
-export default function InvitationWorkspaceView({scope,rows,cursor,eventId,detail,busy,error,delivery,deliveryError,guestsOpen,registrationEnabled,profile,onBack,onScope,onOpen,onDeleteRow,onMore,onRetry,onEdit,onRespond,onShare,onCopy,onGuests,onCloseGuests,onVisibility,onPublish,onDelete,selectedMembers=[],onSelectedMembers,onInviteMembers,inviteResult='',personalMembers=[],onPersonalMembers,onContactPending,contactCheckPending=false,managedEvents=[],managedCursor=null,managedBusy=false,onManagedEvent,onMoreManaged}){
+export default function InvitationWorkspaceView({scope,rows,cursor,eventId,detail,busy,error,delivery,deliveryError,guestsOpen,onBack,onScope,onOpen,onDeleteRow,onMore,onRetry,onEdit,onRespond,onShare,onCopy,onGuests,onCloseGuests,onVisibility,onPublish,onDelete,selectedMembers=[],onSelectedMembers,onInviteMembers,inviteResult='',personalMembers=[],onPersonalMembers,onContactPending,contactCheckPending=false}){
  const [moreOpen,setMoreOpen]=useState(false);
  const event=detail?.event;
  const options=[{value:'invited',label:'Invited',icon:'email-open-outline'},
-  ...(registrationEnabled?[{value:'registration',label:'Bookings',icon:'ticket-confirmation-outline'}]:[]),
-  {value:'mine',label:'Hosting',icon:'account-star-outline'},
-  {value:'manage',label:'Manage',accessibilityLabel:'Manage invitations',icon:'email-edit-outline'},
-  ...(['admin','superAdmin'].includes(profile?.role)?[{value:'management',label:'Admin review',accessibilityLabel:'Admin management',icon:'shield-account-outline'}]:[])];
+  {value:'mine',label:'Hosting',icon:'account-star-outline'}];
  const managing=scope==='manage';
  const hosted=scope==='mine',managed=scope==='management';
  const subtitle=event?(detail.rights.canManage?'A private gathering, with every guest in one place.':'Your invitation, event details and attendance response.'):
@@ -28,13 +24,12 @@ export default function InvitationWorkspaceView({scope,rows,cursor,eventId,detai
  const guestCount=delivery?.total??detail?.numbers?.length??0;
  return <>
  <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-  <MemberPageHeader title={managing?'Manage invitations':event?(detail.rights.canManage?'Your private event':'Your invitation'):'My invitations'} subtitle={managing?'Choose your event, review guests and manage invitations.':subtitle} icon="email-open-outline" tone="blue" onBack={onBack} backAccessibilityLabel={eventId?'Back to invitations':'Back'} backDisabled={busy}/>
-  <InvitationTabs value={scope} options={options} onChange={onScope} disabled={busy}/>
-  {managing?<View style={styles.panel}><SectionTitle icon="calendar-edit">Event to manage</SectionTitle><CompactSelect title="Choose event to manage" value={eventId} options={[...new Map([...managedEvents,...(event&&detail.rights.canManage?[event]:[])].map(row=>[row.id,{value:row.id,label:`${row.eventTypeDisplay||row.eventType||'Private event'} · ${row.eventDate}`}])).values()]} onChange={onManagedEvent} disabled={managedBusy}/>{managedBusy?<ActivityIndicator color={colors.blue}/>:null}{managedCursor?<Action icon="chevron-down" disabled={managedBusy} onPress={onMoreManaged}>Load more events</Action>:null}{!managedBusy&&!managedEvents.length&&!event?<InvitationEmptyState scope="mine"/>:null}</View>:null}
+  <MemberPageHeader title={managed?'Private event review':managing?'Manage invitations':event?(detail.rights.canManage?'Your private event':'Your invitation'):'My invitations'} subtitle={managed?'Review invitation-only events within your management area.':managing?'Review guests and manage invitations for this event.':subtitle} icon={managed?'shield-account-outline':'email-open-outline'} tone="blue" onBack={onBack} backAccessibilityLabel={managing?'Back to hosted events':managed?(eventId?'Back to private event review':'Back to Admin'):eventId?'Back to invitations':'Back'} backDisabled={busy}/>
+  {!managed&&scope!=='registration'?<InvitationTabs value={managing?'mine':scope} options={options} onChange={onScope} disabled={busy}/>:null}
   {error?<View accessibilityRole="alert" style={styles.errorCard}><MaterialCommunityIcons name="alert-circle-outline" size={22} color={colors.danger}/><Text style={styles.error}>{error}</Text></View>:null}
   {!eventId&&!managing&&<>
    <View style={styles.listHeading}><Text style={styles.sectionText}>{hosted?'Events you’re hosting':managed?'Private event management':scope==='registration'?'Registration invitations':'Your private invitations'}</Text><Text style={styles.countLabel}>{busy?'Loading…':`${rows.length} ${cursor?'shown':rows.length===1?'event':'events'}`}</Text></View>
-   {rows.map(row=><InvitationEventCard key={row.id} event={row} disabled={busy} actionLabel={row.moderationOnly?'Delete hidden event':row.canManage?'Manage invitation':'View invitation'} onPress={()=>row.moderationOnly?onDeleteRow(row):onOpen(row)}/>)}
+   {rows.map(row=><InvitationEventCard key={row.id} event={row} disabled={busy} actionLabel={row.moderationOnly?'Delete hidden event':managed?'Review event':row.canManage?'Manage invitation':'View invitation'} onPress={()=>row.moderationOnly?onDeleteRow(row):onOpen(row)}/>)}
    {!busy&&!rows.length&&!error?<InvitationEmptyState scope={scope}/>:null}
    {cursor?<Action disabled={busy} icon="chevron-down" onPress={onMore}>Load more invitations</Action>:null}
   </>}
@@ -50,8 +45,8 @@ export default function InvitationWorkspaceView({scope,rows,cursor,eventId,detai
     {event.notes?<DetailLine icon="text-box-outline" label="FROM THE HOST">{event.notes}</DetailLine>:null}
    </View>:null}
    {totals?<View style={styles.panel}><SectionTitle icon="account-group-outline">Guest attendance</SectionTitle><AttendanceSummary totals={totals}/></View>:null}
-   {!managing&&detail.rights.canRespond?<View style={styles.panel}><SectionTitle icon="account-check-outline">Your response</SectionTitle><Text style={styles.muted}>Let the host know your plans.</Text><AttendanceChoices value={detail.response} onChange={onRespond} disabled={busy}/></View>:null}
-   {!managing&&detail.rights.canManage?<Action variant="primary" icon="email-edit-outline" onPress={()=>onScope('manage')}>Manage invitations</Action>:null}
+   {!managing&&!managed&&detail.rights.canRespond?<View style={styles.panel}><SectionTitle icon="account-check-outline">Your response</SectionTitle><Text style={styles.muted}>Let the host know your plans.</Text><AttendanceChoices value={detail.response} onChange={onRespond} disabled={busy}/></View>:null}
+   {!managing&&!managed&&detail.rights.canManage?<Action variant="primary" icon="email-edit-outline" onPress={()=>onScope('manage')}>Manage invitations</Action>:null}
    {managing&&detail.rights.canManage?<>
     <View style={styles.panel}>
      <SectionTitle icon="email-plus-outline">Bring your guests together</SectionTitle>

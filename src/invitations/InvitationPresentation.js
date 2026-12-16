@@ -46,7 +46,7 @@ export function InvitationEmptyState({scope='invited'}){
  return <View style={styles.empty}>
   <View style={styles.emptyArt}><MaterialCommunityIcons name={host?'email-edit-outline':admin?'shield-check-outline':'email-open-outline'} size={38} color={colors.blue}/><View style={styles.spark}><MaterialCommunityIcons name="star-four-points" size={16} color={colors.teal}/></View></View>
   <Text style={styles.emptyTitle}>{host?'Your next gathering starts here':admin?'All caught up':'An invitation will feel right at home'}</Text>
-  <Text style={styles.emptyText}>{host?'Create an invitation-only event from Add Event, then share its link with your guests.':admin?'Private events available for your management appear here.':'Join through the host’s invitation link. Your private events will appear here, ready to open.'}</Text>
+  <Text style={styles.emptyText}>{host?'Create an invitation-only event from Add Event, then share its link with your guests.':admin?'Private events available for your management appear here.':'Invitations from other hosts appear here. Join through the host’s invitation link to view the event and respond.'}</Text>
  </View>;
 }
 export const attendanceOptions=[{value:'going',label:'Going',icon:'thumb-up-outline',ink:colors.success,tint:colors.successSoft},{value:'unsure',label:'Not sure',icon:'help-circle-outline',ink:colors.warningText,tint:colors.amberSoft},{value:'notGoing',label:'Not going',icon:'thumb-down-outline',ink:colors.danger,tint:colors.dangerSoft}];
