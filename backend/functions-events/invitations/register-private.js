@@ -1,6 +1,6 @@
 'use strict';
-// Exports private-event storage/access only. No WhatsApp client, worker or
-// webhook is registered here. PRIVATE_EVENTS_ENABLED remains a separate gate.
+// Private-event APIs and independently gated WhatsApp integration. Webhook
+// verification and STOP processing can run while outbound sending remains off.
 function registerPrivateEvents() {
   const admin=require('firebase-admin');
   const {onCall,HttpsError}=require('firebase-functions/v2/https');
@@ -8,7 +8,7 @@ function registerPrivateEvents() {
   const {createPrivateEventHandlers}=require('./private-events');
   const phoneKey=defineSecret('PRIVATE_EVENT_PHONE_KEY');
   const outboundEnabled=process.env.WHATSAPP_INVITATIONS_ENABLED==='true'&&process.env.WHATSAPP_APPROVAL_CONFIRMED==='true'&&process.env.WHATSAPP_WEBHOOK_ENABLED==='true';
-  const token=outboundEnabled||process.env.WHATSAPP_WEBHOOK_ENABLED==='true'?defineSecret('WHATSAPP_ACCESS_TOKEN'):null;
+  const token=outboundEnabled?defineSecret('WHATSAPP_ACCESS_TOKEN'):null;
   const hostSecrets=[phoneKey,...(outboundEnabled?[token]:[])];
   const names=['savePrivateEvent','getPrivateEvent','listPrivateEvents','addPrivateEventGuests','changePrivateEvent','respondToPrivateEvent'];
   const codes={'invalid-event':'invalid-argument','invalid-phone':'invalid-argument','invalid-invitees':'invalid-argument','invite-limit':'resource-exhausted','rate-limit':'resource-exhausted','profile-required':'failed-precondition',conflict:'aborted',unavailable:'not-found',unauthorised:'permission-denied','app-check-required':'unauthenticated'};
@@ -39,18 +39,20 @@ function registerPrivateEvents() {
   });
   if(outboundEnabled)handlers.onWhatsAppInvitationQueued=require('firebase-functions/v2/firestore').onDocumentWritten({
     document:'whatsappInvitationOutbox/{jobId}',region:'australia-southeast1',maxInstances:3,concurrency:1,secrets:hostSecrets},async event=>{
-    if(event.data?.after.data()?.state!=='pending')return;
+    // Only a transition into pending dispatches. Budget/pause/status writes
+    // must not recursively trigger repeated delivery attempts.
+    if(event.data?.after?.data?.()?.state!=='pending'||event.data?.before?.data?.()?.state==='pending')return;
     const service=require('./runtime-messaging').createMessagingRuntime({db:admin.firestore(),getAuthUser:uid=>admin.auth().getUser(uid),phoneKeySecret:phoneKey.value()});
     await service.deliver(event.params.jobId);
   });
-  if(outboundEnabled)handlers.cleanupWhatsAppInvitations=require('firebase-functions/v2/scheduler').onSchedule({schedule:'every 30 minutes',region:'australia-southeast1',maxInstances:1,timeoutSeconds:540,secrets:[phoneKey]},async()=>
+  if(outboundEnabled||process.env.WHATSAPP_WEBHOOK_ENABLED==='true')handlers.cleanupWhatsAppInvitations=require('firebase-functions/v2/scheduler').onSchedule({schedule:'every 30 minutes',region:'australia-southeast1',maxInstances:1,timeoutSeconds:540,secrets:[phoneKey]},async()=>
     require('./cleanup-messaging').createMessagingCleanup({db:admin.firestore(),getAuthUser:uid=>admin.auth().getUser(uid),phoneKeySecret:phoneKey.value(),enabled:()=>true})());
   // Leave webhook enabled independently when outbound is paused: late receipts
   // and STOP requests must continue to be processed.
   if(process.env.WHATSAPP_WEBHOOK_ENABLED==='true'){
     const appSecret=defineSecret('WHATSAPP_APP_SECRET'),verifyToken=defineSecret('WHATSAPP_VERIFY_TOKEN');
-    handlers.whatsAppInvitationWebhook=require('firebase-functions/v2/https').onRequest({region:'australia-southeast1',maxInstances:5,secrets:[phoneKey,token,appSecret,verifyToken]},async(req,res)=>{
-      const db=admin.firestore(),service=require('./runtime-messaging').createMessagingRuntime({db,getAuthUser:uid=>admin.auth().getUser(uid),phoneKeySecret:phoneKey.value()});
+    handlers.whatsAppInvitationWebhook=require('firebase-functions/v2/https').onRequest({region:'australia-southeast1',maxInstances:5,secrets:[phoneKey,appSecret,verifyToken]},async(req,res)=>{
+      const db=admin.firestore(),service=require('./runtime-messaging').createReceiptRuntime({db,getAuthUser:uid=>admin.auth().getUser(uid),phoneKeySecret:phoneKey.value()});
       return require('./webhook').createMetaWebhook({appSecret:appSecret.value(),verifyToken:verifyToken.value(),
         phoneNumberId:process.env.WHATSAPP_PHONE_NUMBER_ID,messagingAccountId:process.env.WHATSAPP_MESSAGING_ACCOUNT_ID,onStatus:service.applyStatus,
         onOptOut:require('./opt-out').createOptOutHandler({db,delivery:service,phoneKeySecret:phoneKey.value()})})(req,res);

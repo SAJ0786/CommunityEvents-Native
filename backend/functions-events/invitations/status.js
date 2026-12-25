@@ -1,7 +1,7 @@
 'use strict';
 const {createHmac}=require('node:crypto');
 const {InvitationError,eventSuffix}=require('./meta-client');
-const STATES=new Set(['pending','consent-required','sending','accepted','sent','delivered','read','failed','rejected','review-required','cancelled','retired']);
+const STATES=new Set(['pending','blocked','consent-required','sending','accepted','sent','delivered','read','failed','rejected','review-required','cancelled','retired']);
 // Owner-only read projection; no sender or raw provider payloads.
 function createInvitationStatus({db,access,phoneKeySecret}) {
  if(typeof phoneKeySecret!=='string'||phoneKeySecret.length<32||typeof access?.checkAccess!=='function')throw new InvitationError('not-configured','Invitation status is not configured.');

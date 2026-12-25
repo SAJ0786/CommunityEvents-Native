@@ -94,7 +94,7 @@ function createInvitationDelivery({ db, client, authoriseEvent, authoriseRecipie
       if (value?.state !== 'pending') return null;
       const control = (await tx.get(db.collection('whatsappInvitationControl').doc('outbound'))).data();
       if (control?.paused === true) {
-        tx.set(ref, { ...value, reason: 'outbound-paused', updatedAt: now() }); return null;
+        tx.set(ref, { ...value, state:'blocked', reason: 'outbound-paused', updatedAt: now() }); return null;
       }
       try { await event(tx, { actorUid: value.ownerUid, kind: value.kind, eventId: value.eventId }); }
       catch (error) {
@@ -110,7 +110,7 @@ function createInvitationDelivery({ db, client, authoriseEvent, authoriseRecipie
       try { budget = await prepareBudget({ tx, db, keyFor, ownerUid: value.ownerUid, now: now(), limits }); }
       catch (error) {
         if (!(error instanceof InvitationError)) throw error;
-        tx.set(ref, { ...value, reason: error.code, updatedAt: now() }); return null;
+        tx.set(ref, { ...value, state:'blocked', reason: error.code, updatedAt: now() }); return null;
       }
       budget.write();
       tx.set(ref, { ...value, state: 'sending', reason: null, attemptId, startedAt: now(), budgetDay: budget.day, reservedMinor: budget.reservedMinor });

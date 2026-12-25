@@ -55,3 +55,12 @@ test('short links hide the event ID, retain 256-bit references, deduplicate and 
  const invalid=invite.slice(0,-1)+(invite.endsWith('0')?'1':'0');await assert.rejects(f.api.getEventInvitationPreview({data:{invite:invalid}}));
  f.data.get('invitationOnlyEvents/ordinary:'+id).hidden=true;await assert.rejects(f.api.getEventInvitationPreview({data:{invite}}));
 });
+
+
+test('an opted-in selected app guest can receive reminders before responding, except Not going',()=>{
+ const uid='guest',event={status:'active',visibility:'invitation-only'},guest={boundUid:uid,invitedAt:1},globalConsent={allowed:true,recordedByUid:uid,noticeVersion:APP_CONSENT_VERSION};
+ assert.equal(reminderEligible({event,guest,globalConsent,uid}),true);
+ assert.equal(reminderEligible({event,guest:{...guest,response:'notGoing'},globalConsent,uid}),false);
+ assert.equal(reminderEligible({event,guest,globalConsent:{...globalConsent,revokedAt:1},uid}),false);
+ assert.equal(reminderEligible({event,guest,globalConsent:{...globalConsent,recordedByUid:'other'},uid}),false);
+});

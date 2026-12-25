@@ -17,4 +17,11 @@ function createMessagingRuntime({db,getAuthUser,phoneKeySecret,env=process.env,f
   return createInvitationDelivery({db,client,authoriseEvent:access.authoriseEvent,authoriseRecipient:access.authoriseRecipient,
     limits,enabled,phoneKeySecret});
 }
-module.exports={createMessagingRuntime};
+// Receipts and STOP must keep working before activation and while sending is
+// paused. This runtime has no sending client, token, template or spend budget.
+function createReceiptRuntime({db,getAuthUser,phoneKeySecret}) {
+  const access=createPrivateEventAccess({db,getAuthUser,phoneKeySecret});
+  return createInvitationDelivery({db,authoriseEvent:access.authoriseEvent,
+    authoriseRecipient:access.authoriseRecipient,enabled:()=>false,phoneKeySecret});
+}
+module.exports={createMessagingRuntime,createReceiptRuntime};

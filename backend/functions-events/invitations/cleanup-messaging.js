@@ -1,16 +1,20 @@
 'use strict';
 const {actorFromRecords}=require('./access-policy');
 const {createHmac}=require('node:crypto');
+const {normalisePhone,safeId}=require('./meta-client');
 const DAY=86400000;
 // Separate from event/registration-answer retention. Never removes answers or
 // re-enables sends. Minimal immutable tombstones preserve one-send deduplication.
 function createMessagingCleanup({db,getAuthUser,phoneKeySecret,enabled=()=>false,now=()=>Date.now()}) {
   if(typeof getAuthUser!=='function'||typeof phoneKeySecret!=='string'||phoneKeySecret.length<32)throw Error('Messaging cleanup identity checks are not configured.');
   const phoneKey=value=>createHmac('sha256',phoneKeySecret).update(value).digest('hex');
-  async function account(tx,uid) {
+  async function account(tx,uid,allowGuest=false) {
     if(typeof uid!=='string'||!uid)return null;
     let auth;try{auth=await getAuthUser(uid);}catch(error){if(error.code==='auth/user-not-found')return null;throw error;}
     const profile=(await tx.get(db.collection('users').doc(uid))).data();
+    if(allowGuest&&!profile&&auth?.uid===uid&&safeId(uid)&&!auth.disabled){
+      try{return {uid,phone:normalisePhone(auth.phoneNumber)};}catch{return null;}
+    }
     return auth?.uid===uid?actorFromRecords(auth,profile):null;
   }
   return async()=>{
@@ -26,7 +30,10 @@ function createMessagingCleanup({db,getAuthUser,phoneKeySecret,enabled=()=>false
         const action=await db.runTransaction(async tx=>{
           const value=(await tx.get(snapshot.ref)).data();if(!value)return null;
           if(collection==='whatsappInvitationConsent') {
-            const actor=await account(tx,value.recordedByUid);
+            // Verified STOP can precede registration or any global opt-in.
+            // Retain its suppression until an explicit verified opt-in replaces it.
+            if(value.revokedAt&&!value.recordedByUid)return null;
+            const actor=await account(tx,value.recordedByUid,true);
             if(!actor?.phone||phoneKey(actor.phone)!==snapshot.id){tx.delete(snapshot.ref);return 'consentRemoved';}
             return null;
           }

@@ -50,3 +50,13 @@ test('sweeps are bounded and resume from a stored cursor',async()=>{
  const f=fixture();for(let i=0;i<51;i++)f.data.set('whatsappInvitationOutbox/'+String(i).padStart(3,'0'),{ownerUid:'owner',state:'pending',queuedAt:1});
  assert.equal((await f.run()).retired,50);assert.equal((await f.run()).retired,1);
 });
+
+
+test('web-only guest and unbound verified STOP suppression survive cleanup',async()=>{
+ const f=fixture();f.data.delete('users/guest');
+ f.data.set('whatsappInvitationConsent/'+phoneKey,{recordedByUid:'guest',allowed:false,revokedAt:1});
+ assert.equal((await f.run()).consentRemoved,0);assert.ok(f.data.has('whatsappInvitationConsent/'+phoneKey));
+ f.data.set('whatsappInvitationConsent/unbound-stop',{allowed:false,revokedAt:1});
+ await f.run();assert.ok(f.data.has('whatsappInvitationConsent/unbound-stop'));
+ f.changePhone();await f.run();assert.equal(f.data.has('whatsappInvitationConsent/'+phoneKey),false);
+});

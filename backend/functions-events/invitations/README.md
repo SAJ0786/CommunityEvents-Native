@@ -1,3 +1,14 @@
+> Current activation status (26 December 2026): the owner reports Meta App Review
+> approval. Production WhatsApp credentials, account/template configuration and
+> spending limits are not installed. Sending/webhooks remain disabled. Use
+> scripts/setup-whatsapp-secrets.cjs --check for a read-only readiness report and
+> scripts/Set-WhatsAppSecrets.ps1 for hidden local credential prompts. Never paste
+> credentials into chat or client environment files. Receipt/STOP processing is
+> independent of sending; pre-send budget/pause blocks require an explicit owner
+> retry and cannot recursively retrigger the worker. Web-only guest opt-outs are
+> preserved. The reminder timetable and approved reminder-template contract still
+> need owner confirmation before scheduler implementation/activation.
+>
 > Current URL target (7 December): https://communityconnect.siza.com.au.
 >
 > 14 December: selected opted-in members and personal sharing are implemented.

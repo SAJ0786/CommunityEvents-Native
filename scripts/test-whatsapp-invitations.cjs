@@ -373,3 +373,14 @@ test('invitation approval draft follows Meta variable placement and the sender c
   assert.equal(buttons[0].url, 'https://communityconnect.siza.com.au/?{{1}}');
   assert.equal(new URL(buttons[0].example[0]).searchParams.get('event'), 'example_event_id');
 });
+
+
+test('a pre-send pause blocks once and an explicit owner retry can requeue after unpausing',async()=>{
+ const f=fixture();f.consent(phone);await f.service.addInvitees(context,[phone]);await f.service.queue(context);
+ f.data.set('whatsappInvitationControl/outbound',{paused:true});await f.service.deliver(f.jobId());
+ assert.equal(f.jobs()[0][1].state,'blocked');assert.equal(f.calls.length,0);
+ await f.service.deliver(f.jobId());assert.equal(f.calls.length,0);
+ f.data.set('whatsappInvitationControl/outbound',{paused:false});assert.equal((await f.service.queue(context)).queued,1);
+ await f.service.deliver(f.jobId());assert.equal(f.calls.length,1);
+ assert.equal((await f.service.queue(context)).alreadyAttempted,1);
+});

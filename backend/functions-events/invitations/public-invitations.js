@@ -13,7 +13,7 @@ function reminderEligible({event,guest,globalConsent,uid}) {
   const opted=activeConsent(globalConsent,uid)&&globalConsent.noticeVersion===APP_CONSENT_VERSION
     ||activeConsent(guest?.whatsappConsent,uid)&&guest.whatsappConsent.noticeVersion===EVENT_CONSENT_VERSION;
   return Boolean(event?.status==='active'&&event.visibility==='invitation-only'&&!event.hidden&&!event.deletedAt
-    &&guest?.joinedAt&&guest.boundUid===uid&&guest.response!=='notGoing'&&!globalConsent?.revokedAt&&opted);
+    &&(guest?.joinedAt||guest?.invitedAt)&&guest.boundUid===uid&&guest.response!=='notGoing'&&!globalConsent?.revokedAt&&opted);
 }
 function createPublicInvitations({db,getAuthUser,phoneKeySecret,now=()=>Date.now()}) {
   if(typeof phoneKeySecret!=='string'||phoneKeySecret.length<32)throw Error('Invitation identity key missing.');
