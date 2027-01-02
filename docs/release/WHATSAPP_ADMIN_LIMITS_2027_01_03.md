@@ -53,6 +53,28 @@ Evidence is retained locally in
 `C:/Users/sajja/Documents/Codex/2026-10-18/th/work/whatsapp-admin-*`.
 Physical-device and signed-in production form acceptance remain user checks.
 
+## Published verification
+
+Source commits: native `954281fc93dad9cc4fb1a3df1ddd0958ad83f9a9`, web
+`6d29ecdb60133638e9528e902f7ba1bd755531e8`; both pushed and verified at origin/main.
+Web hosting version `sites/community-event-8b639/versions/bd9890232bf3789f`
+released at `2027-01-02T16:31:54.616Z`. Seven entry assets and the Admin Dashboard
+chunk match the tested build byte for byte on the canonical domain. Both new
+settings functions are ACTIVE, have no secret bindings and reject unauthenticated
+calls with HTTP 401. Outbound remains false.
+
+Testing OTA updates were published and their served manifests, runtime selection,
+launch SHA-256 hashes and settings labels verified on both platforms:
+
+- iOS update `01a2d742-a7f8-7d61-9449-8d218da2bbde`, group
+  `d9c1e97a-d691-4692-a628-c1d7092bb1e0`.
+- Android update `01a2d742-a7f8-7bda-b4a7-3bdb965b73aa`, group
+  `7b12d231-22ee-4fce-aaa8-50ca2017aa15`.
+
+Open the matching testing app online for about 30 seconds, fully close and reopen
+to apply. No new binary, app-store submission or production-channel update was
+made. Previous rollback points are the 17 December invitation navigation updates.
+
 ## WhatsApp setup state
 
 Saving these limits does not enable outbound sending. Invitation/reminder
