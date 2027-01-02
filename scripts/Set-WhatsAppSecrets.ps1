@@ -1,6 +1,11 @@
 #Requires -Version 7.0
 # Owner-run setup: prompts are hidden; values are passed in memory over stdin.
 # Do not paste credentials into chat, command arguments or .env files.
+param(
+    [Parameter(Mandatory = $true)]
+    [ValidatePattern('^[^@\s]+@[^@\s]+\.[^@\s]+$')]
+    [string]$Account
+)
 $ErrorActionPreference = 'Stop'
 $accessInput = Read-Host 'Production system-user WhatsApp access token' -AsSecureString
 $secretInput = Read-Host 'Meta developer App Secret (not the phone PIN)' -AsSecureString
@@ -17,6 +22,8 @@ try {
     $start.FileName = (Get-Command node -ErrorAction Stop).Source
     $start.ArgumentList.Add((Join-Path $PSScriptRoot 'setup-whatsapp-secrets.cjs'))
     $start.ArgumentList.Add('--install')
+    $start.ArgumentList.Add('--account')
+    $start.ArgumentList.Add($Account)
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true
     $start.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden

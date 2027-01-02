@@ -1,6 +1,13 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const {validateSecrets,parseConfig,install}=require('./setup-whatsapp-secrets.cjs');
+const {validateSecrets,parseConfig,install,selectAccount}=require('./setup-whatsapp-secrets.cjs');
 const input={accessToken:'synthetic-production-token-for-tests-only-123456789',appSecret:'0'.repeat(32)};
+test('secure setup requires an explicitly signed-in account and never falls back to another project account',()=>{
+ const first={user:{email:'other@example.test'}},community={user:{email:'community@example.test'}},accounts=[first,community];
+ assert.equal(selectAccount(accounts,'community@example.test'),community);
+ assert.throws(()=>selectAccount(accounts,''),/--account/);
+ assert.throws(()=>selectAccount(accounts,'missing@example.test'),/not signed in/);
+ assert.deepEqual(accounts,[first,community]);
+});
 test('secure setup validates input before external writes and parses only non-secret configuration',async()=>{
  assert.equal(validateSecrets({...input,accessToken:' '+input.accessToken+' '}).accessToken,input.accessToken);
  let called=false;await assert.rejects(install(async()=>{called=true;},{...input,appSecret:'phone-pin'}));assert.equal(called,false);

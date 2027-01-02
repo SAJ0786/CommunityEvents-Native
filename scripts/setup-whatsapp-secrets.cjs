@@ -11,11 +11,20 @@ function validateSecrets(value){
 function parseConfig(text){
  return Object.fromEntries([...text.matchAll(/^\s*([A-Z][A-Z0-9_]*)\s*=\s*([^\r\n]*)/gm)].map(m=>[m[1],m[2].trim().replace(/^(['"])(.*)\1$/,'$2')]));
 }
-async function googleApi(){
+function validateAccountEmail(email){
+ if(typeof email!=='string'||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))throw Error('Specify the Community Connect Google email with --account. The default account will not be changed.');
+ return email;
+}
+function selectAccount(accounts,email){
+ validateAccountEmail(email);
+ const account=accounts.find(value=>value.user?.email===email);
+ if(!account)throw Error('The specified Community Connect account is not signed in to Firebase CLI.');
+ return account;
+}
+async function googleApi(accountEmail){
  const cli=createRequire(path.join(process.env.APPDATA,'npm/node_modules/firebase-tools/package.json'));
- const account=cli('./lib/auth.js').getGlobalDefaultAccount();
- if(!account)throw Error('Sign in with the existing Firebase CLI account first.');
- const options={project,nonInteractive:true,user:account.user,tokens:account.tokens};
+ const account=selectAccount(cli('./lib/auth.js').getAllAccounts(),accountEmail);
+ const options={project,account:accountEmail,nonInteractive:true,user:account.user,tokens:account.tokens};
  await cli('./lib/requireAuth.js').requireAuth(options);
  const token=await cli('./lib/auth.js').getAccessToken(account.tokens.refresh_token,options.authScopes);
  return async (resource,method='GET',body)=>{
@@ -54,9 +63,12 @@ async function check(api){
 }
 async function main(){
  const mode=process.argv[2];if(!['--check','--install'].includes(mode))throw Error('Use --check, or run the secure PowerShell setup helper.');
+ const accountIndex=process.argv.indexOf('--account'),accountEmail=accountIndex>=0?process.argv[accountIndex+1]:'';
+ // Validate explicit account selection before accepting any secret input.
+ validateAccountEmail(accountEmail);
  let input;
  if(mode==='--install'){let raw='';for await(const chunk of process.stdin){raw+=chunk;if(raw.length>20000)throw Error('Secure setup input is too large.');}try{input=JSON.parse(raw);}catch{throw Error('Invalid secure setup input.');}validateSecrets(input);}
- const api=await googleApi();if(mode==='--install')await install(api,input);else await check(api);
+ const api=await googleApi(accountEmail);if(mode==='--install')await install(api,input);else await check(api);
 }
 if(require.main===module)main().catch(error=>{console.error(error.message);process.exitCode=1;});
-module.exports={validateSecrets,parseConfig,install};
+module.exports={validateSecrets,parseConfig,install,selectAccount};
