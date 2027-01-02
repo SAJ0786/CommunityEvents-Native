@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const {validateSecrets,parseConfig,install,selectAccount}=require('./setup-whatsapp-secrets.cjs');
+const {validateSecrets,parseConfig,install,selectAccount,copyWebhookToken}=require('./setup-whatsapp-secrets.cjs');
 const input={accessToken:'synthetic-production-token-for-tests-only-123456789',appSecret:'0'.repeat(32)};
 test('secure setup requires an explicitly signed-in account and never falls back to another project account',()=>{
  const first={user:{email:'other@example.test'}},community={user:{email:'community@example.test'}},accounts=[first,community];
@@ -12,6 +12,12 @@ test('secure setup validates input before external writes and parses only non-se
  assert.equal(validateSecrets({...input,accessToken:' '+input.accessToken+' '}).accessToken,input.accessToken);
  let called=false;await assert.rejects(install(async()=>{called=true;},{...input,appSecret:'phone-pin'}));assert.equal(called,false);
  assert.deepEqual(parseConfig('# comment\nPRIVATE_EVENTS_ENABLED = true\nWHATSAPP_TEMPLATE_LANGUAGE="en"'),{PRIVATE_EVENTS_ENABLED:'true',WHATSAPP_TEMPLATE_LANGUAGE:'en'});
+});
+test('webhook token is copied through the clipboard adapter without console disclosure',async()=>{
+ const token='synthetic-verifier-value-for-tests-only-123456789',logs=[],original=console.log;let copied;
+ try{console.log=(...args)=>logs.push(args.join(' '));await copyWebhookToken(async()=>({payload:{data:Buffer.from(token).toString('base64')}}),async value=>{copied=value;});}finally{console.log=original;}
+ assert.equal(copied,token);assert.ok(!logs.join('\n').includes(token));
+ await assert.rejects(copyWebhookToken(async()=>({}),async()=>assert.fail('Invalid token must not reach clipboard')));
 });
 test('setup sends secrets to Secret Manager but prints only status, retaining an existing verify token',async()=>{
  for(const existing of [true,false]){

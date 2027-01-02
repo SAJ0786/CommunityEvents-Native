@@ -32,25 +32,32 @@ function verifySignature(rawBody, signature, appSecret) {
   return timingSafeEqual(expected, Buffer.from(signature.slice(7), 'hex'));
 }
 
-function createMetaClient({ accessToken, phoneNumberId, graphVersion, templateName, language, fetchImpl = globalThis.fetch, timeoutMs = 15000 }) {
+function createMetaClient({ accessToken, phoneNumberId, graphVersion, templateName, language,
+  templateButtonUrl='https://communityconnect.siza.com.au/?{{1}}',templateKind='invitation',fetchImpl = globalThis.fetch, timeoutMs = 15000 }) {
   if (typeof accessToken !== 'string' || !accessToken.trim() || !/^\d{5,30}$/.test(phoneNumberId || '')
       || !/^v\d+\.0$/.test(graphVersion || '') || !/^[a-z0-9_]{1,512}$/.test(templateName || '')
-      || !/^[a-z]{2,3}(?:_[A-Z]{2})?$/.test(language || '') || typeof fetchImpl !== 'function') {
+      || !/^[a-z]{2,3}(?:_[A-Z]{2})?$/.test(language || '') || typeof fetchImpl !== 'function'
+      ||!['https://communityconnect.siza.com.au/?{{1}}','https://communityconnect.siza.com.au/{{1}}'].includes(templateButtonUrl)
+      ||!['invitation','reminder'].includes(templateKind)) {
     throw new InvitationError('not-configured', 'WhatsApp sending is not configured.');
   }
   const endpoint = `https://graph.facebook.com/${graphVersion}/${phoneNumberId}/messages`;
-  async function send({ phone, hostName, kind, eventId, jobId }) {
+  async function send({ phone, hostName, eventName, dateLabel, timeLabel, kind, eventId, jobId }) {
     const to = normalisePhone(phone).slice(1);
-    const suffix = eventSuffix(kind, eventId);
+    // Meta may normalise the editor's trailing question mark out of the saved
+    // prefix. Supply it in the suffix only when absent from the approved URL.
+    const suffix = (templateButtonUrl==='https://communityconnect.siza.com.au/{{1}}'?'?':'')+eventSuffix(kind, eventId);
     if (!safeId(jobId) || typeof hostName !== 'string' || !hostName.trim()
         || hostName.length > 80 || /[\u0000-\u001f\u007f]/.test(hostName)) {
       throw new InvitationError('invalid-message', 'Invitation details are invalid.');
     }
+    const fields=templateKind==='reminder'?[eventName,hostName,dateLabel,timeLabel]:[hostName];
+    if(fields.some(value=>typeof value!=='string'||!value.trim()||value.length>120||/[\u0000-\u001f\u007f]/.test(value)))throw new InvitationError('invalid-message','Template details are invalid.');
     const payload = {
       messaging_product: 'whatsapp', recipient_type: 'individual', to, type: 'template',
       biz_opaque_callback_data: jobId,
       template: { name: templateName, language: { code: language }, components: [
-        { type: 'body', parameters: [{ type: 'text', text: hostName.trim() }] },
+        { type: 'body', parameters: fields.map(text=>({type:'text',text:text.trim()})) },
         { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: suffix }] },
       ] },
     };

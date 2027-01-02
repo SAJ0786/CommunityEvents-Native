@@ -6,6 +6,7 @@ function registration(env,extraMocks={}){const secrets=[];const define=(options,
 test('pending Meta approval deploys only matching/selection endpoints, with enforced App Check and no Meta secrets or worker',()=>{
  const {handlers,secrets}=registration({PRIVATE_EVENTS_ENABLED:'true'});assert.equal(handlers.onWhatsAppInvitationQueued,undefined);assert.equal(handlers.whatsAppInvitationWebhook,undefined);assert.deepEqual(secrets,['PRIVATE_EVENT_PHONE_KEY']);
  for(const name of ['findWhatsAppInvitees','inviteSelectedEventMembers'])assert.equal(handlers[name].options.enforceAppCheck,true);
+ for(const name of ['getWhatsAppMessagingSettings','setWhatsAppMessagingSettings']){assert.equal(handlers[name].options.enforceAppCheck,true);assert.equal(handlers[name].options.secrets,undefined);}
 });
 test('outbound requires independent approval, sending and webhook gates; webhook can remain active while sending is paused',()=>{
  let result=registration({WHATSAPP_INVITATIONS_ENABLED:'true'});assert.equal(result.handlers.onWhatsAppInvitationQueued,undefined);

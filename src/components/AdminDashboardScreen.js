@@ -92,6 +92,7 @@ import { addDynamicEventOption, deleteDynamicEventType, getDynamicEventOptions }
 import { EVENT_TYPES, EVENT_TYPE_GROUPS } from '../utils/eventOptions';
 import AdminPageHeader from './AdminPageHeader';
 import DiagnosticRegisterPanel from './DiagnosticRegisterPanel';
+import WhatsAppMessagingSettings from '../invitations/WhatsAppMessagingSettings';
 import RegistrationManagementPanel from './RegistrationManagementPanel';
 import TransferMemberPicker from './TransferMemberPicker';
 
@@ -114,7 +115,7 @@ const ADMIN_ACTION_GROUPS = [
   {
     key: 'operations',
     title: 'Operations',
-    actions: ['settings', 'messaging', 'import', 'troubleshooting', 'tools'],
+    actions: ['settings', 'messaging', 'whatsapp', 'import', 'troubleshooting', 'tools'],
   },
 ];
 
@@ -132,6 +133,7 @@ const ADMIN_ACTION_META = {
   repair: { icon: '⚒', tone: colors.amberSoft },
   'hijri-calendar': { icon: '☾', tone: colors.indigoSoft },
   messaging: { icon: '\u{1F4E8}', tone: colors.dangerSoft },
+  whatsapp: { icon: '\u{1F4AC}', tone: colors.tealSoft },
   troubleshooting: { icon: '\u{1F6E0}', tone: colors.neutralSoft },
   tools: { icon: '\u{1F9F0}', tone: colors.amberSoft },
 };
@@ -160,6 +162,9 @@ const LIVE_ACTIONS = [
   },
   {
     key: 'messaging', title: 'Community Messaging', description: 'Community Update and Email Reminders.', local: true,
+  },
+  {
+    key: 'whatsapp', title: 'WhatsApp Messaging', description: 'Daily message and spending limits for invitations and reminders.', local: true,
   },
   {
     key: 'troubleshooting', title: 'Diagnostics Register', description: 'Search device installations, app sessions, crashes and safe event timelines.', local: true,
@@ -855,6 +860,7 @@ export default function AdminDashboardScreen({
   };
 
   const handleAction = key => {
+    if (key === 'whatsapp') { setPanel('whatsapp'); return; }
     if (key === 'messaging') {
       setPanel('messaging');
       setStatus({ message: '', error: false });
@@ -2004,7 +2010,7 @@ export default function AdminDashboardScreen({
 
           <View style={styles.dashboardToolsHead}>
             <Text style={styles.dashboardToolsTitle}>Admin tools</Text>
-            <Text style={styles.dashboardToolsMeta}>{LIVE_ACTIONS.length} modules</Text>
+            <Text style={styles.dashboardToolsMeta}>{LIVE_ACTIONS.filter(item=>item.key!=='whatsapp'||canManageHijriSettings).length} modules</Text>
           </View>
 
           {ADMIN_ACTION_GROUPS.map(group => (
@@ -2014,7 +2020,7 @@ export default function AdminDashboardScreen({
                 {group.actions.map((actionKey, index) => {
                   const action = LIVE_ACTIONS.find(item => item.key === actionKey);
                   const meta = ADMIN_ACTION_META[actionKey] || { icon: '•', tone: colors.tealSoft };
-                  if (!action) return null;
+                  if (!action || actionKey === 'whatsapp' && !canManageHijriSettings) return null;
                   return (
                     <React.Fragment key={action.key}>
                       {index > 0 ? <View style={styles.dashboardActionDivider} /> : null}
@@ -3094,7 +3100,7 @@ export default function AdminDashboardScreen({
         </View>
       ) : (
         <View style={styles.section}>
-          <AdminPageHeader title={panel === 'settings' ? 'Calendar Settings' : panel === 'messaging' ? 'Community Messaging' : panel === 'troubleshooting' ? 'Diagnostics Register' : 'Tools'} subtitle={panel === 'settings' ? 'Hijri Dates & Events adjustment only' : panel === 'messaging' ? 'Community updates and email reminders' : panel === 'troubleshooting' ? 'Installation, session and crash investigation' : 'Live connections and utilities'} icon={panel === 'settings' ? 'cog-outline' : panel === 'messaging' ? 'message-text-outline' : panel === 'troubleshooting' ? 'clipboard-pulse-outline' : 'toolbox-outline'} onBack={() => setPanel('overview')} />
+          <AdminPageHeader title={panel === 'whatsapp' ? 'WhatsApp Messaging' : panel === 'settings' ? 'Calendar Settings' : panel === 'messaging' ? 'Community Messaging' : panel === 'troubleshooting' ? 'Diagnostics Register' : 'Tools'} subtitle={panel === 'whatsapp' ? 'Daily sending and spending controls' : panel === 'settings' ? 'Hijri Dates & Events adjustment only' : panel === 'messaging' ? 'Community updates and email reminders' : panel === 'troubleshooting' ? 'Installation, session and crash investigation' : 'Live connections and utilities'} icon={panel === 'whatsapp' ? 'whatsapp' : panel === 'settings' ? 'cog-outline' : panel === 'messaging' ? 'message-text-outline' : panel === 'troubleshooting' ? 'clipboard-pulse-outline' : 'toolbox-outline'} onBack={() => setPanel('overview')} />
 
           {status.message ? (
             <View style={[styles.noticeBox, status.error ? styles.noticeError : styles.noticeSuccess]}>
@@ -3103,6 +3109,7 @@ export default function AdminDashboardScreen({
           ) : null}
 
           {panel === 'troubleshooting' ? <DiagnosticRegisterPanel user={user} profile={profile} /> : null}
+          {panel === 'whatsapp' ? <WhatsAppMessagingSettings user={user} profile={profile} /> : null}
 
           {panel === 'messaging' ? <View style={[styles.actionCard, styles.messagingEmailCard]}>
             <Text style={styles.cardTitle}>Email Reminders</Text>

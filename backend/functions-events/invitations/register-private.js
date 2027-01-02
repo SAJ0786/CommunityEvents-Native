@@ -23,6 +23,10 @@ function registerPrivateEvents() {
       throw new HttpsError('internal','The private event request could not be completed. Please try again.');
     }
   })]));
+  for(const name of ['getWhatsAppMessagingSettings','setWhatsAppMessagingSettings'])handlers[name]=onCall({region:'australia-southeast1',enforceAppCheck:true,maxInstances:3,concurrency:5,timeoutSeconds:60},async request=>{
+    try{return await require('./admin-settings').createMessagingSettings({db:admin.firestore(),getAuthUser:uid=>admin.auth().getUser(uid),sendingEnabled:()=>outboundEnabled})[name](request);}
+    catch(error){throw new HttpsError(error.code==='invalid-limits'?'invalid-argument':codes[error.code]||'internal',error.code?error.message:'WhatsApp settings could not be updated. Please retry.');}
+  });
   for(const name of ['findWhatsAppInvitees','inviteSelectedEventMembers'])handlers[name]=onCall({region:'australia-southeast1',enforceAppCheck:true,maxInstances:5,concurrency:5,timeoutSeconds:60,secrets:hostSecrets},async request=>{
     if(process.env.PRIVATE_EVENTS_ENABLED!=='true')throw new HttpsError('failed-precondition','Private invitations are not available yet.');
     try{

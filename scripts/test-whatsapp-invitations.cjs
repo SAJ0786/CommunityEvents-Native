@@ -54,8 +54,24 @@ test('uncertain provider outcomes cannot silently become retryable failures', as
     { state: 'rejected', providerCode: 130429, retryable: true });
 });
 
+test('verified production URL prefix preserves the query separator and reminder body matches its four approved variables',async()=>{
+ const requests=[];
+ const options={accessToken:'synthetic-token',phoneNumberId:'123456789',graphVersion:'v27.0',templateName:'community_event_reminder',language:'en',
+  templateButtonUrl:'https://communityconnect.siza.com.au/{{1}}',fetchImpl:async(url,options)=>{requests.push(JSON.parse(options.body));return {ok:true,json:async()=>({messages:[{id:'wamid.test'}]})};}};
+ await createMetaClient(options).send(invitation);
+ assert.equal(requests[0].template.components[1].parameters[0].text,'?event=event-1');
+ const reminder=createMetaClient({...options,templateKind:'reminder'});
+ await reminder.send({...invitation,eventName:'Informal get together',dateLabel:'10 January 2027',timeLabel:'6:00 pm AEDT'});
+ assert.deepEqual(requests[1].template.components[0].parameters.map(value=>value.text),['Informal get together','Test Host','10 January 2027','6:00 pm AEDT']);
+ assert.equal(requests[1].template.components[1].parameters[0].text,'?event=event-1');
+ await assert.rejects(reminder.send(invitation),{code:'invalid-message'});
+ assert.equal(requests.length,2);
+ assert.throws(()=>createMetaClient({...options,templateButtonUrl:'https://example.invalid/{{1}}'}),{code:'not-configured'});
+});
+
 function fixture({ enabled = true, budget = limits } = {}) {
   const data = new Map(), calls = [];
+  if(budget)data.set('whatsappInvitationControl/limits',{dailyMessageLimit:budget.maxGlobalMessagesPerDay,dailySpendLimitMinor:budget.maxGlobalMinorPerDay});
   let serial = Promise.resolve();
   const ref = key => ({ key, doc: id => ref(key + '/' + id), collection: id => ref(key + '/' + id) });
   const db = { collection: ref, runTransaction: work => {
@@ -90,13 +106,13 @@ function fixture({ enabled = true, budget = limits } = {}) {
 test('sending is disabled by default and requires trusted current ownership, personal/private visibility and availability', async () => {
   const off = fixture({ enabled: false });
   await assert.rejects(off.service.addInvitees(context, [phone]), { code: 'disabled' });
-  const f = fixture();
+  const f = fixture(), before=structuredClone([...f.data]);
   for (const values of [{ ownerUid: 'other' }, { organiserType: 'centre' }, { visibility: 'public' }, { hidden: true }, { available: false }]) {
     const original = { ...f.event }; Object.assign(f.event, values);
     await assert.rejects(f.service.addInvitees(context, [phone]), { code: 'unavailable' });
     Object.keys(f.event).forEach(key => delete f.event[key]); Object.assign(f.event, original);
   }
-  assert.equal(f.data.size, 0);
+  assert.deepEqual([...f.data], before);
 });
 
 test('real private-access hook and delivery service share the same saved-list identity and recheck disabled owners', async () => {
@@ -383,4 +399,20 @@ test('a pre-send pause blocks once and an explicit owner retry can requeue after
  f.data.set('whatsappInvitationControl/outbound',{paused:false});assert.equal((await f.service.queue(context)).queued,1);
  await f.service.deliver(f.jobId());assert.equal(f.calls.length,1);
  assert.equal((await f.service.queue(context)).alreadyAttempted,1);
+});
+
+test('saved admin cap reductions are enforced for queued jobs without clearing previous daily consumption',async()=>{
+ const f=fixture();f.consent(phone);await f.service.addInvitees(context,[phone]);await f.service.queue(context);
+ f.data.set('whatsappInvitationControl/limits',{dailyMessageLimit:0,dailySpendLimitMinor:2000});
+ await f.service.deliver(f.jobId());assert.equal(f.calls.length,0);assert.equal(f.jobs()[0][1].state,'blocked');
+ f.data.set('whatsappInvitationControl/limits',{dailyMessageLimit:1,dailySpendLimitMinor:2000});
+ await f.service.queue(context);await f.service.deliver(f.jobId());assert.equal(f.calls.length,1);
+ const second='+61499999999';f.consent(second);await f.service.addInvitees(context,[second]);await f.service.queue(context,[second]);
+ const secondId=f.jobs().find(([,value])=>value.phone===second)[0].split('/')[1];
+ await f.service.deliver(secondId);assert.equal(f.calls.length,1);assert.equal(f.data.get('whatsappInvitationBudgets/global:1970-01-01').messages,1);
+ f.data.set('whatsappInvitationControl/limits',{dailyMessageLimit:2,dailySpendLimitMinor:100});
+ await f.service.queue(context,[second]);await f.service.deliver(secondId);assert.equal(f.calls.length,1,'Spending reduction also stops queued delivery');
+ f.data.set('whatsappInvitationControl/limits',{dailyMessageLimit:2,dailySpendLimitMinor:200});
+ await f.service.queue(context,[second]);await f.service.deliver(secondId);assert.equal(f.calls.length,2);
+ assert.equal(f.data.get('whatsappInvitationBudgets/global:1970-01-01').messages,2);
 });
