@@ -40,3 +40,18 @@ test('disabled clients make no calls, sends are absent and caller identity canno
  await api.save({eventId:'event',expectedRevision:2,createKey:'ignored',draft:{hostName:'Host'},numbers:['ignored']});
  assert.deepEqual(calls[1],['savePrivateEvent',{eventId:'event',expectedRevision:2,draft:{hostName:'Host'}}]);
 });
+
+test('invitation link copying handles denied, missing and failed clipboards without false success',async()=>{
+ const {copyInvitationText,invitationLinkUrl,invitationLinkError}=await load('src/invitations/linkActions.js');
+ const url='https://communityconnect.siza.com.au/app?invite=s.'+'a'.repeat(64);
+ assert.equal(invitationLinkUrl({url}),url);
+ for(const bad of [undefined,'https://example.invalid/?invite=secret','javascript:alert(1)','https://communityconnect.siza.com.au/app?invite=invalid'])assert.throws(()=>invitationLinkUrl({url:bad}));
+ assert.equal(await copyInvitationText(url,async text=>{assert.equal(text,url);}),true);
+ assert.equal(await copyInvitationText(url,async()=>false),false);
+ assert.equal(await copyInvitationText(url,async()=>{throw Error('Denied');}),false);
+ assert.equal(await copyInvitationText(url),false);
+ assert.match(invitationLinkError({code:'functions/not-found'}),/has not ended/);
+ assert.match(invitationLinkError({code:'functions/unavailable'}),/connection/);
+ assert.ok(!invitationLinkError({message:url}).includes(url));
+ assert.equal(fs.readFileSync(path.join(root,'src/invitations/linkActions.js'),'utf8').replace(/\r\n/g,'\n'),fs.readFileSync(path.join(web,'src/invitations/linkActions.mjs'),'utf8').replace(/\r\n/g,'\n'));
+});

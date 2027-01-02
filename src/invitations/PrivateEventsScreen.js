@@ -6,6 +6,11 @@ import { firebaseRegistration } from '../registration/firebaseRegistration';
 import InvitationWorkspaceView from './InvitationWorkspaceView';
 import {invitationResultMessage} from './HostInvitationOptions';
 import {invitationShareMessage} from './shareMessage';
+import {useInvitationLink} from './useInvitationLink';
+import {copyInvitationText} from './linkActions';
+import {recordNonFatalError} from '../services/diagnostics';
+
+function recordLinkFailure(error){recordNonFatalError({name:'InvitationLinkError',message:'Invitation link preparation failed.',code:/^(?:functions\/)?[a-z-]{1,64}$/.test(error?.code||'')?error.code:'unknown'},{feature:'invitations',operation:'prepare_invitation_link'});}
 
 export default function PrivateEventsScreen({ initialEventId=null, initialScope='invited', notice='', initialPersonalMembers=[], profile, onBack, onEdit, onPublished, onOpenRegistration }) {
   const [scope,setScope]=useState(initialScope==='manage'&&!initialEventId?'mine':initialScope),[rows,setRows]=useState([]),[cursor,setCursor]=useState(null),[eventId,setEventId]=useState(initialEventId),[detail,setDetail]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
@@ -15,16 +20,23 @@ export default function PrivateEventsScreen({ initialEventId=null, initialScope=
   const [selectedMembers,setSelectedMembers]=useState([]);
   const [inviteResult,setInviteResult]=useState('');
   const [personalMembers,setPersonalMembers]=useState(initialPersonalMembers),[contactCheckPending,setContactCheckPending]=useState(false);
+  const link=useInvitationLink(eventId,Boolean(detail?.rights.canManage&&!detail?.event?.hidden),privateEvents.invitationLink,recordLinkFailure);
+  const [linkNotice,setLinkNotice]=useState('');
   const previousEvent=useRef(eventId);
   useEffect(()=>{if(previousEvent.current!==eventId){setPersonalMembers([]);previousEvent.current=eventId;}setContactCheckPending(false);},[eventId]);
   const chooseScope=next=>{generation.current++;setError('');setScope(next);if(!(next==='manage'&&detail?.rights.canManage))setEventId(null);};
   const inviteMembers=()=>act(async()=>{const result=await privateEvents.inviteMembers(eventId,selectedMembers.map(row=>row.phone));setInviteResult(invitationResultMessage(result));setSelectedMembers([]);
     try{setDelivery(await privateEvents.status(eventId));}catch{setDeliveryError('Refresh the guest list to see the latest status.');}});
   const shareInvitation=async(copy=false)=>{
-    setError('');try{const result=await privateEvents.invitationLink(eventId);
-      if(copy){await Clipboard.setStringAsync(result.url);Alert.alert('Invitation link copied');}
-      else await Share.share({title:'Event invitation',message:invitationShareMessage(detail.event,result.url)});
-    }catch(failure){setError(failure.message||'Could not share the invitation.');}
+    setError('');setLinkNotice('');
+    if(!link.url){const message=link.error||'The invitation link is being prepared. Please wait, or tap Retry invitation link.';setLinkNotice(message);Alert.alert('Invitation link',message);return;}
+    if(copy){
+      const copied=await copyInvitationText(link.url,Clipboard.setStringAsync);
+      const message=copied?'Invitation link copied.':'Automatic copying is unavailable. Touch and hold the invitation link below to select and copy it.';
+      setLinkNotice(message);Alert.alert(copied?'Copied':'Copy invitation link',message);
+      if(!copied)recordNonFatalError({name:'ClipboardUnavailable',message:'Invitation clipboard write was unavailable.'},{feature:'invitations',operation:'copy_invitation_link'});
+    }else try{await Share.share({title:'Event invitation',message:invitationShareMessage(detail.event,link.url)});}
+    catch{setLinkNotice('Could not open sharing. Copy the invitation link below instead.');}
   };
   const load=useCallback(async (more=false)=>{
     const current=++generation.current;setError('');setBusy(true);
@@ -48,7 +60,7 @@ export default function PrivateEventsScreen({ initialEventId=null, initialScope=
     return()=>{active=false;clearInterval(timer);};
   },[eventId,detail?.rights.canManage]);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;generation.current++;};},[]);
-  useEffect(()=>{setDetail(null);setRows([]);setCursor(null);setSelectedMembers([]);setInviteResult('');if(scope!=='manage'||eventId)void loadRef.current();},[eventId,scope]);
+  useEffect(()=>{setDetail(null);setRows([]);setCursor(null);setSelectedMembers([]);setInviteResult('');setLinkNotice('');if(scope!=='manage'||eventId)void loadRef.current();},[eventId,scope]);
   useEffect(()=>{const sub=AppState.addEventListener('change',state=>{if(state==='background'){generation.current++;setDetail(null);setRows([]);}if(state==='active'){setDetail(null);void loadRef.current();}});return()=>sub.remove();},[]);
   const act=async operation=>{setBusy(true);setError('');try{await operation();await loadRef.current();}catch(failure){if(mounted.current)setError(failure.message || 'The event could not be updated.');}finally{if(mounted.current)setBusy(false);}};
   const confirm=(action,row=detail?.event)=>{
@@ -60,6 +72,7 @@ export default function PrivateEventsScreen({ initialEventId=null, initialScope=
   };
   return <InvitationWorkspaceView scope={scope} rows={rows} cursor={cursor} eventId={eventId} detail={detail} busy={busy} error={error}
     delivery={delivery} deliveryError={deliveryError} guestsOpen={guestsOpen}
+    invitationLink={link.url} linkLoading={link.loading} linkError={link.error} linkNotice={linkNotice} onRetryLink={link.retry}
     personalMembers={personalMembers} onPersonalMembers={setPersonalMembers} onContactPending={setContactCheckPending} contactCheckPending={contactCheckPending} selectedMembers={selectedMembers} onSelectedMembers={setSelectedMembers} onInviteMembers={inviteMembers} inviteResult={inviteResult||notice}
     onBack={()=>scope==='manage'?(setScope('mine'),setEventId(null)):eventId?setEventId(null):onBack?.()} onScope={chooseScope}
     onOpen={row=>{if(scope==='registration')onOpenRegistration?.(row);else{setEventId(row.id);if(row.canManage&&scope!=='management')setScope('manage');}}} onDeleteRow={row=>confirm('delete',row)}

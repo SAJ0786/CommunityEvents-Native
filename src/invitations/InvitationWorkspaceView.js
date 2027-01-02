@@ -11,7 +11,7 @@ function SectionTitle({icon,children}){return <View style={styles.sectionTitle}>
 function DetailLine({icon,label,children}){return <View style={styles.detailRow}><MaterialCommunityIcons name={icon} size={20} color={colors.blue}/><View style={styles.detailCopy}><Text style={styles.detailLabel}>{label}</Text><Text style={styles.text}>{children}</Text></View></View>;}
 function AttendanceSummary({totals}){return <View style={styles.metrics}>{attendanceOptions.map(option=><View key={option.value} style={[styles.metric,{backgroundColor:option.tint}]}><MaterialCommunityIcons name={option.icon} size={19} color={option.ink}/><Text style={[styles.metricCount,{color:option.ink}]}>{totals[option.value]||0}</Text><Text style={styles.metricLabel}>{option.label}</Text></View>)}</View>;}
 
-export default function InvitationWorkspaceView({scope,rows,cursor,eventId,detail,busy,error,delivery,deliveryError,guestsOpen,onBack,onScope,onOpen,onDeleteRow,onMore,onRetry,onEdit,onRespond,onShare,onCopy,onGuests,onCloseGuests,onVisibility,onPublish,onDelete,selectedMembers=[],onSelectedMembers,onInviteMembers,inviteResult='',personalMembers=[],onPersonalMembers,onContactPending,contactCheckPending=false}){
+export default function InvitationWorkspaceView({scope,rows,cursor,eventId,detail,busy,error,delivery,deliveryError,guestsOpen,onBack,onScope,onOpen,onDeleteRow,onMore,onRetry,onEdit,onRespond,onShare,onCopy,onGuests,onCloseGuests,onVisibility,onPublish,onDelete,selectedMembers=[],onSelectedMembers,onInviteMembers,inviteResult='',personalMembers=[],onPersonalMembers,onContactPending,contactCheckPending=false,invitationLink='',linkLoading=false,linkError='',linkNotice='',onRetryLink}){
  const [moreOpen,setMoreOpen]=useState(false);
  const event=detail?.event;
  const options=[{value:'invited',label:'Invited',icon:'email-open-outline'},
@@ -53,7 +53,15 @@ export default function InvitationWorkspaceView({scope,rows,cursor,eventId,detai
      <HostInvitationOptions key={event.id} value={selectedMembers} onChange={onSelectedMembers} personal={personalMembers} onPersonalChange={onPersonalMembers} onPendingChange={onContactPending} onShare={onShare} disabled={busy||event.hidden}/>
      {selectedMembers.length?<Action variant="primary" icon="whatsapp" disabled={busy||event.hidden||contactCheckPending} onPress={onInviteMembers}>Send eligible invitations ({selectedMembers.length})</Action>:null}
      {inviteResult?<Text accessibilityRole="alert" style={styles.noticeText}>{inviteResult}</Text>:null}
-     <Action icon="content-copy" disabled={busy||event.hidden} onPress={onCopy}>Copy invitation link</Action>
+     <View style={styles.linkPanel}>
+      <Text style={styles.sectionText}>Invitation link</Text>
+      {linkLoading?<View style={styles.loading}><ActivityIndicator color={colors.blue}/><Text style={styles.muted}>Preparing invitation link…</Text></View>:null}
+      {linkError?<Text accessibilityRole="alert" style={styles.error}>{linkError}</Text>:null}
+      {invitationLink?<Text selectable accessibilityLabel="Invitation link" style={styles.linkText}>{invitationLink}</Text>:null}
+      {linkNotice?<Text accessibilityRole="alert" style={styles.muted}>{linkNotice}</Text>:null}
+      <Action icon="content-copy" disabled={busy||event.hidden||linkLoading||!invitationLink} onPress={onCopy}>Copy invitation link</Action>
+      {linkError?<Action icon="refresh" disabled={busy||linkLoading||event.hidden} onPress={onRetryLink}>Retry invitation link</Action>:null}
+     </View>
      <Pressable accessibilityRole="button" accessibilityLabel={`View guests, ${guestCount} of 50`} onPress={onGuests} style={({pressed})=>[styles.guestLink,pressed&&styles.pressed]}>
       <View style={styles.guestIcon}><MaterialCommunityIcons name="account-multiple-outline" color={colors.blue} size={25}/></View><View style={styles.guestCopy}><Text style={styles.sectionText}>View guests</Text><Text style={styles.small}>Attendance & reminder preferences</Text></View><Text style={styles.guestNumber}>{guestCount}/50</Text><MaterialCommunityIcons name="chevron-right" color={colors.blue} size={22}/>
      </Pressable>
@@ -91,6 +99,7 @@ export default function InvitationWorkspaceView({scope,rows,cursor,eventId,detai
 const styles=StyleSheet.create({
  content:{padding:spacing.lg,paddingBottom:100,gap:spacing.md},panel:{padding:spacing.lg,gap:spacing.md,borderWidth:1,borderColor:colors.border,borderRadius:radius.lg,backgroundColor:colors.surface,...shadow},
  sectionTitle:{flexDirection:'row',alignItems:'center',gap:spacing.sm},sectionIcon:{width:32,height:32,borderRadius:11,alignItems:'center',justifyContent:'center',backgroundColor:colors.blueSoft},sectionText:{...typography.cardTitle,color:colors.navy},
+ linkPanel:{gap:spacing.sm,padding:spacing.md,borderRadius:radius.md,backgroundColor:colors.blueSoft},linkText:{...typography.body,color:colors.blueDark,flexShrink:1},
  text:{...typography.body,color:colors.text},muted:{...typography.body,color:colors.muted},small:{...typography.label,color:colors.muted},deliveryText:{...typography.label,color:colors.muted,flex:1},listHeading:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,marginTop:spacing.sm},countLabel:{...typography.label,color:colors.muted},
  detailRow:{flexDirection:'row',gap:spacing.md,alignItems:'flex-start',paddingVertical:4},detailCopy:{flex:1,gap:4},detailLabel:{...typography.eyebrow,color:colors.muted},
  metrics:{flexDirection:'row',gap:6},metric:{flex:1,minWidth:0,gap:4,alignItems:'center',padding:10,borderRadius:radius.md},metricCount:{fontSize:20,lineHeight:24,fontWeight:'700'},metricLabel:{...typography.label,color:colors.muted,textAlign:'center'},
