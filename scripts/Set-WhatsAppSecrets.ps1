@@ -1,9 +1,9 @@
-#Requires -Version 7.0
+#Requires -Version 5.1
 # Owner-run setup: prompts are hidden; values are passed in memory over stdin.
 # Do not paste credentials into chat, command arguments or .env files.
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^[^@\s]+@[^@\s]+\.[^@\s]+$')]
+    [ValidatePattern('^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$')]
     [string]$Account
 )
 $ErrorActionPreference = 'Stop'
@@ -20,10 +20,11 @@ try {
     } | ConvertTo-Json -Compress
     $start = [Diagnostics.ProcessStartInfo]::new()
     $start.FileName = (Get-Command node -ErrorAction Stop).Source
-    $start.ArgumentList.Add((Join-Path $PSScriptRoot 'setup-whatsapp-secrets.cjs'))
-    $start.ArgumentList.Add('--install')
-    $start.ArgumentList.Add('--account')
-    $start.ArgumentList.Add($Account)
+    # Windows PowerShell 5.1 uses .NET Framework, which has no ArgumentList.
+    # Windows filenames cannot contain quotes, and Account is validated above.
+    # Only non-secret arguments are placed here; credentials still use stdin.
+    $helperPath = Join-Path $PSScriptRoot 'setup-whatsapp-secrets.cjs'
+    $start.Arguments = '"' + $helperPath + '" --install --account "' + $Account + '"'
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true
     $start.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
